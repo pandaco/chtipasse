@@ -105,6 +105,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var map by mutableStateOf(MapState(NearbyMode.ALL))
         private set
 
+    /** Dernière carte demandée : les réponses des précédentes sont ignorées */
+    @Volatile
+    private var mapRequest = 0
+
     enum class Page { MAIN, HELP, MAP, FAVORITES }
 
     init {
@@ -222,6 +226,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun openMap(mode: NearbyMode) {
         page = Page.MAP
         map = MapState(mode, me = map.me)
+        val request = ++mapRequest
         background {
             val location = DeviceLocation.current(app)
             if (location == null) {
@@ -235,7 +240,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val points = (
                 nearby.stops.mapNotNull { near ->
                     near.stop.position?.let {
-                        MapPoint("arret:${near.stop.id}", it, near.stop.name, kindOf(near.lines), near.lines.joinToString(", ") { l -> l.label }, near.distance)
+                        MapPoint("arret:${near.stop.id}", it, near.stop.name, kindOf(near.lines), "Je cherche les passages…", near.distance)
                     }
                 } + nearby.stations.orEmpty().mapNotNull { near ->
                     near.station.position?.let {
@@ -248,7 +253,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 points.isEmpty() -> "Rien à proximité."
                 else -> null
             }
-            onMain { if (map.mode == mode) map = map.copy(points = points, message = message) }
+            onMain { if (mapRequest == request) map = map.copy(points = points, message = message) }
+            // Les repères d'abord, puis les passages arrêt par arrêt : une tâche chacun, pour laisser passer une question
+            val realtime = app.chti.realtimeOnce()
+            for (near in nearby.stops) background {
+                if (mapRequest != request) return@background
+                val detail = try {
+                    app.chti.nextDepartures(near, realtime).joinToString("\n").ifEmpty { "Aucun passage prévu" }
+                } catch (_: ChtiError) {
+                    "Passages indisponibles"
+                }
+                onMain {
+                    if (mapRequest == request) {
+                        map = map.copy(points = map.points.map { if (it.id == "arret:${near.stop.id}") it.copy(detail = detail) else it })
+                    }
+                }
+            }
         }
     }
 
@@ -258,6 +278,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun openPlace(place: Place, detail: String) {
         page = Page.MAP
+        mapRequest++
         map = MapState(NearbyMode.ALL, me = map.me, message = "Je cherche l'emplacement…")
         background {
             val position = if (place.isStation) app.chti.stationPosition(place.id) else app.chti.stopPosition(place.id)

@@ -68,6 +68,25 @@ internal class BriefFormatter(private val zone: TimeZone) {
 }
 
 /**
+ * Prochain passage de chaque direction de chaque ligne, le plus proche d'abord :
+ * « ⏱ Bus 10 → Lomme Hegel : 4 min » (⏱ temps réel, 🕒 théorique) ; pour la liste de la carte de l'appli
+ */
+fun StopBoard.nextDepartures(zone: TimeZone): List<String> =
+    lines.flatMap { line -> line.directions.map { line.line to it } }
+        .filter { (_, direction) -> direction.departures.isNotEmpty() }
+        .sortedBy { (_, direction) -> direction.departures.first().time }
+        .map { (line, direction) ->
+            val next = direction.departures.first()
+            val minutes = minutesUntil(next.time, now)
+            val time = when {
+                minutes <= 0 -> "à l'approche"
+                minutes < 60 -> "$minutes min"
+                else -> hhmm(next.time, zone)
+            }
+            "${if (next.realtime) "⏱" else "🕒"} ${line.label} → ${direction.headsign} : $time"
+        }
+
+/**
  * État compact d'une station, comme dans `chti --court` : « 🚲 14 · 🅿️ 18 » (vélos disponibles,
  * places libres), seulement ce qui compte pour [mode] ; aussi utilisé par l'appli (liste de la carte)
  */

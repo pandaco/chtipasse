@@ -53,7 +53,30 @@ class GetStopBoard(
         val target = destination.takeIf { it.isNotEmpty() }?.let { findStop(stops, it) }
 
         val serving = timetable.linesServing(here.quays).values.flatten().toSet()
-        val schedules = timetable.lines().filter { it.id in serving }.map { line ->
+        return board(here, timetable.lines().filter { it.id in serving }, target, count, collect, warnings)
+    }
+
+    /**
+     * Passages des [lines] déjà connues à la zone d'arrêt [stopId], sans recherche de nom : pour les
+     * arrêts à proximité, dont on sait déjà quelles lignes les desservent
+     */
+    fun nearbyStop(stopId: String, lines: List<Line>, count: Int): StopBoard {
+        val stops = timetable.stops()
+        val quays = stops.filter { (id, stop) -> id == stopId || stop.parentStation == stopId }.keys
+        val here = FoundStop(stopId, stops[stopId]?.name ?: stopId, quays)
+        return board(here, lines, target = null, count, Notices.NONE, mutableListOf())
+    }
+
+    private fun board(
+        here: FoundStop,
+        linesHere: List<Line>,
+        target: FoundStop?,
+        count: Int,
+        collect: Notices,
+        warnings: List<Notice>,
+    ): StopBoard {
+        val stops = timetable.stops()
+        val schedules = linesHere.map { line ->
             val schedule = LineSchedule(line, timetable.trips(line.id), stops, timetable.stopTimes(line.id))
             schedule to schedule.trips
         }

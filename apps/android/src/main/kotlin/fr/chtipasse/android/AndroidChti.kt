@@ -20,6 +20,8 @@ import fr.chtipasse.application.InterpretUtterance
 import fr.chtipasse.application.ListFavorites
 import fr.chtipasse.application.Nearby
 import fr.chtipasse.application.NearbyMode
+import fr.chtipasse.application.NearbyStop
+import fr.chtipasse.application.RealtimeFeed
 import fr.chtipasse.application.NetworkProfile
 import fr.chtipasse.application.QuerySuggestions
 import fr.chtipasse.application.SuggestQuery
@@ -31,6 +33,7 @@ import fr.chtipasse.domain.Position
 import fr.chtipasse.domain.serviceDates
 import fr.chtipasse.presentation.Chti
 import fr.chtipasse.presentation.ChtiServices
+import fr.chtipasse.presentation.nextDepartures
 import fr.chtipasse.presentation.Console
 import java.io.File
 
@@ -98,6 +101,19 @@ class AndroidChti(context: Context, private val profile: NetworkProfile = Networ
     /** Arrêts et stations proches, en objets (pour la carte) */
     @Synchronized
     fun nearby(position: Position, count: Int, mode: NearbyMode): Nearby = findNearby.execute(position, count, mode)
+
+    /** Flux temps réel lu une seule fois, à partager entre les arrêts d'une même carte */
+    fun realtimeOnce(): RealtimeFeed {
+        val snapshot by lazy { GtfsRealtimeFeed { fetch(profile.realtimeUrl) }.fetch() }
+        return RealtimeFeed { snapshot }
+    }
+
+    /** Prochain passage de chaque direction des lignes d'un arrêt proche, en lignes de texte */
+    @Synchronized
+    fun nextDepartures(stop: NearbyStop, realtime: RealtimeFeed): List<String> =
+        GetStopBoard(gtfs.timetable, gtfs, realtime, clock, profile)
+            .nearbyStop(stop.stop.id, stop.lines, count = 1)
+            .nextDepartures(profile.timeZone)
 
     /** Commande comprise dans une phrase libre (comme `chti vocal`), ou null si elle n'est pas comprise */
     @Synchronized

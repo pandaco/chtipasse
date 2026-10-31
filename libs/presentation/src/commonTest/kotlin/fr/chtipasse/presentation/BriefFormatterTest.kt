@@ -2,6 +2,8 @@ package fr.chtipasse.presentation
 
 import fr.chtipasse.application.BikeStations
 import fr.chtipasse.application.Departures
+import fr.chtipasse.application.LineDepartures
+import fr.chtipasse.application.StopBoard
 import fr.chtipasse.domain.BikeMode
 import fr.chtipasse.domain.BikeStation
 import fr.chtipasse.domain.BikeStationStatus
@@ -32,6 +34,31 @@ class BriefFormatterTest {
             "🚊 Tram · Croise Laroche → Roubaix Eurotéléport : à l'approche, 13 min\n" +
                 "🚊 Tram · Croise Laroche → Lille : 13:56 (théorique)\n",
             brief.departures(Departures(tram, now, listOf(stop), emptyList())),
+        )
+    }
+
+    @Test
+    fun nextDepartureOfEachLineAndDirectionSoonestFirst() {
+        val bus = Line("10", "10", TransportMode.BUS, "")
+        val metro = Line("ME1", "M1", TransportMode.METRO, "")
+        val board = StopBoard(
+            now, "1", "Gambetta", "", null,
+            listOf(
+                LineDepartures(metro, listOf(HeadsignDepartures("Chu", listOf(Departure(now + 120, "Chu", false), Departure(now + 300, "Chu", false))))),
+                LineDepartures(
+                    bus,
+                    listOf(
+                        HeadsignDepartures("Hegel", listOf(Departure(now + 20, "Hegel", true))),
+                        HeadsignDepartures("Flandres", listOf(Departure(now + 4200, "Flandres", false))),
+                    ),
+                ),
+                LineDepartures(Line("11", "11", TransportMode.BUS, ""), emptyList()),
+            ),
+            emptyList(),
+        )
+        assertEquals(
+            listOf("⏱ Bus 10 → Hegel : à l'approche", "🕒 Métro 1 → Chu : 2 min", "🕒 Bus 10 → Flandres : 13:56"),
+            board.nextDepartures(TimeZone.of("Europe/Paris")),
         )
     }
 

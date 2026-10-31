@@ -80,7 +80,8 @@ proches de toi, avec leur distance. La première fois, l'appli demande l'accès 
 Le bouton **Carte** affiche une carte OpenStreetMap avec :
 
 - les arrêts et stations proches, filtrables par mode (bus, tram, métro, V'Lille) ;
-- une liste touchable, du plus proche au plus lointain ;
+- une liste touchable, du plus proche au plus lointain, avec le prochain passage et la direction de
+  chaque ligne de l'arrêt (⏱ temps réel, 🕒 théorique) ;
 - **Me localiser**, pour recentrer sur toi ;
 - **Itinéraire**, qui ouvre l'appli de cartographie de ton choix pour t'y guider.
 

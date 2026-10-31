@@ -83,7 +83,7 @@ data class MapPoint(
     val position: Position,
     val label: String,
     val kind: Kind,
-    /** « Métro 1, Bus P1 » ou « 🚲 3 · 🅿️ 5 » */
+    /** Prochain passage de chaque ligne et direction (une ligne de texte par passage) ou « 🚲 3 · 🅿️ 5 » */
     val detail: String,
     /** Distance depuis toi, inconnue sans ta position */
     val distance: Int?,
@@ -228,7 +228,8 @@ private fun OsmMap(state: MapState, onSelect: (String?) -> Unit, modifier: Modif
         MapView(context).apply { onCreate(null) }
     }
     // Cadrage sur l'ensemble seulement quand les repères changent, pas à chaque sélection
-    val framed = remember { mutableStateOf<List<MapPoint>?>(null) }
+    // (les passages arrivent après les repères : ils ne déplacent pas la vue)
+    val framed = remember { mutableStateOf<List<String>?>(null) }
     // La carte suit le cycle de vie de l'écran (rendu, mémoire)
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -260,12 +261,13 @@ private fun OsmMap(state: MapState, onSelect: (String?) -> Unit, modifier: Modif
                     }
                     onReady(map)
                     show(map, it, state, frame = true)
-                    framed.value = state.points
+                    framed.value = state.points.map { point -> point.id }
                 }
             } else {
-                val frame = framed.value != state.points
+                val ids = state.points.map { point -> point.id }
+                val frame = framed.value != ids
                 show(map, style, state, frame)
-                if (frame) framed.value = state.points
+                if (frame) framed.value = ids
             }
         }
     }
