@@ -11,6 +11,7 @@ export const SERVER_INFO = { name: 'chtipasse', version: '0.1.0' };
 const INSTRUCTIONS = `Transports en commun de la métropole lilloise (réseau Ilévia : bus, tram, métro) et vélos V'Lille.
 Les noms d'arrêt et de station sont cherchés sans tenir compte de la casse ni des accents ; une partie du nom suffit.
 Pour les arrêts, les directions et les stations V'Lille, les fautes d'orthographe ou de reconnaissance vocale et les nombres en lettres sont tolérés (« gambeta », « croix la roche », « quatre cantons », « rihourr ») ; si plusieurs arrêts ressemblent autant à la demande, l'erreur ambiguous_stop les liste dans details.suggestions : faire choisir l'utilisateur.
+Sans ligne précise, passages_arret donne toutes les lignes d'un arrêt ; avec une destination, seulement les lignes directes, ou destination.direct: false si aucune n'y mène (jamais de correspondance).
 Pour une position (lat, lon), autour_de_moi donne les arrêts proches avec leurs lignes : enchaîner avec prochains_passages.
 Les horaires sont en temps réel quand le flux Ilévia le permet (realtime: true), sinon théoriques. Le métro n'a que des horaires théoriques.
 En cas d'erreur, la réponse a "type": "error", un code stable et un message en français ; details.directions liste les directions possibles quand la direction demandée n'existe pas.`;
@@ -54,6 +55,23 @@ export function createServer(gateway: ChtiGateway): McpServer {
             if (missing) return toResult(missing);
             return toResult(await gateway.departures({ mode, line: ligne, stop: arret, direction, count: nombre }));
         }
+    );
+
+    server.registerTool(
+        'passages_arret',
+        {
+            title: "Passages à un arrêt, toutes lignes",
+            description:
+                "Prochains passages de toutes les lignes à un arrêt Ilévia, par ligne puis par direction. Avec une destination : seulement les lignes directes qui y mènent ; s'il n'y en a aucune, toutes les lignes de l'arrêt avec destination.direct à false.",
+            inputSchema: z.object({
+                arret: text("Tout ou partie du nom de l'arrêt (ex. « gare lille flandres »)."),
+                destination: text("Arrêt que le voyageur veut atteindre (ex. « gambetta »).").optional(),
+                nombre: z.number().int().min(1).max(20).optional().describe('Passages par direction (2 par défaut)')
+            }),
+            outputSchema: fromJsonSchema(outputSchemaFor('stop_departures')),
+            annotations: READ_ONLY
+        },
+        async ({ arret, destination, nombre }) => toResult(await gateway.stopBoard({ stop: arret, destination, count: nombre }))
     );
 
     server.registerTool(

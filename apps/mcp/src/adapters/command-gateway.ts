@@ -1,6 +1,6 @@
 // Base des adaptateurs qui répondent au port ChtiGateway en lançant une commande chti --json :
 // traduction des requêtes en arguments, commune au script shell et au cœur Kotlin.
-import type { BikeMode, ChtiGateway, ChtiResponse, DeparturesQuery, NearbyQuery, StopsQuery, TransitMode } from '../ports/chti-gateway.ts';
+import type { BikeMode, ChtiGateway, ChtiResponse, DeparturesQuery, NearbyQuery, StopBoardQuery, StopsQuery, TransitMode } from '../ports/chti-gateway.ts';
 import { errorResponse } from '../ports/chti-gateway.ts';
 
 const BIKE_FLAGS: Record<BikeMode, string[]> = { all: [], take: ['--prendre'], return: ['--deposer'] };
@@ -13,6 +13,13 @@ export abstract class CommandGateway implements ChtiGateway {
         // Arrêt et direction passés d'un seul tenant : un mot comme « vers » dans un nom reste un nom
         const args = [...lineArgs(query.mode, query.line), query.stop];
         if (query.direction) args.push(`--vers=${query.direction}`);
+        if (query.count !== undefined) args.push(`--nombre=${query.count}`);
+        return this.run(args);
+    }
+
+    stopBoard(query: StopBoardQuery): Promise<ChtiResponse> {
+        const args = ['arret', query.stop];
+        if (query.destination) args.push(`--vers=${query.destination}`);
         if (query.count !== undefined) args.push(`--nombre=${query.count}`);
         return this.run(args);
     }

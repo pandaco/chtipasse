@@ -19,6 +19,13 @@ export interface StopsQuery {
     direction?: string;
 }
 
+export interface StopBoardQuery {
+    stop: string;
+    /** Arrêt que le voyageur veut atteindre : les lignes directes en priorité */
+    destination?: string;
+    count?: number;
+}
+
 export interface NearbyQuery {
     /** Degrés décimaux (WGS 84) */
     latitude: number;
@@ -37,6 +44,7 @@ export interface ChtiResponse {
 
 export interface ChtiGateway {
     departures(query: DeparturesQuery): Promise<ChtiResponse>;
+    stopBoard(query: StopBoardQuery): Promise<ChtiResponse>;
     stops(query: StopsQuery): Promise<ChtiResponse>;
     bikeStations(station: string, mode: BikeMode): Promise<ChtiResponse>;
     nearby(query: NearbyQuery): Promise<ChtiResponse>;

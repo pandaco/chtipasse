@@ -133,7 +133,7 @@ for (const gateway of Object.keys(GATEWAYS) as GatewayKind[]) {
         test('liste des outils', async () => {
             const client = await connect('json-favoris-liste', gateway);
             const { tools } = await client.listTools();
-            assert.deepEqual(tools.map(t => t.name).sort(), ['autour_de_moi', 'favori', 'lister_arrets', 'lister_favoris', 'prochains_passages', 'station_velo']);
+            assert.deepEqual(tools.map(t => t.name).sort(), ['autour_de_moi', 'favori', 'lister_arrets', 'lister_favoris', 'passages_arret', 'prochains_passages', 'station_velo']);
             for (const t of tools) {
                 assert.ok(t.description, `${t.name} sans description`);
                 assert.equal(t.outputSchema?.type, 'object');

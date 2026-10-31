@@ -20,6 +20,11 @@ object ChtiCommands {
         return args + directionArgs(direction) + countArgs(count, max = 20)
     }
 
+    fun stopBoard(stop: String, destination: String?, count: Int): List<String> {
+        val goal = destination?.trim()?.takeIf { it.isNotEmpty() }?.let { listOf("--vers=${text("destination", it)}") }.orEmpty()
+        return listOf("arret", text("arret", stop)) + goal + countArgs(count, max = 20)
+    }
+
     fun stops(mode: String, line: String?, direction: String?): List<String> = lineArgs(mode, line) + directionArgs(direction)
 
     fun bikeStations(station: String, mode: String?): List<String> = listOf("velo", text("station", station)) + when (mode?.trim()?.lowercase(Locale.ROOT)) {

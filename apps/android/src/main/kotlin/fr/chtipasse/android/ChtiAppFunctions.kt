@@ -21,7 +21,7 @@ data class ChtiAnswer(
     val text: String,
     /**
      * Même réponse en JSON (schéma libs/contract/schema/response.schema.json du dépôt Chtipasse) :
-     * champ "type" (departures, stops, bike_stations, nearby, favorites, favorite), horaires en
+     * champ "type" (departures, stop_departures, stops, bike_stations, nearby, favorites, favorite), horaires en
      * temps réel ou non ("realtime"), vélos et places des stations V'Lille.
      */
     val json: String,
@@ -67,6 +67,26 @@ abstract class BaseChtiAppFunctionService : AppFunctionService() {
         direction: String? = null,
         nombre: Int = 0,
     ): ChtiAnswer = answer(ChtiCommands.departures(mode, ligne, arret, direction, nombre))
+
+    /**
+     * Donne les prochains passages de toutes les lignes à un arrêt Ilévia (Lille), par ligne puis
+     * par direction. Avec une destination : seulement les lignes directes qui y mènent ; s'il n'y en
+     * a aucune, toutes les lignes de l'arrêt. Jamais de correspondance.
+     *
+     * @param arret Tout ou partie du nom de l'arrêt (ex. "gare lille flandres") ; fautes tolérées.
+     * @param destination Arrêt que le voyageur veut atteindre (ex. "gambetta") ; aucun si absent.
+     * @param nombre Passages par direction, de 1 à 20 ; 0 pour la valeur par défaut (2).
+     * @return Les passages, en phrases et en JSON (type "stop_departures").
+     * @throws AppFunctionElementNotFoundException Arrêt inconnu ou ambigu : le message liste les
+     *   arrêts possibles à proposer à l'utilisateur.
+     * @throws AppFunctionInvalidArgumentException Paramètre manquant ou invalide.
+     */
+    @AppFunction(isDescribedByKDoc = true)
+    suspend fun passagesArret(
+        arret: String,
+        destination: String? = null,
+        nombre: Int = 0,
+    ): ChtiAnswer = answer(ChtiCommands.stopBoard(arret, destination, nombre))
 
     /**
      * Liste dans l'ordre les arrêts d'une ligne Ilévia pour chaque sens, éventuellement pour une
