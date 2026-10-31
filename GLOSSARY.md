@@ -31,7 +31,15 @@ _Avoid_ : Arrêt physique, poteau
 
 **Direction** :
 Libellé affiché par une course pour indiquer où elle va (« Lille Flandres ») ; c'est par lui que le voyageur filtre ses passages.
-_Avoid_ : Destination, terminus, headsign, sens
+_Avoid_ : Terminus, headsign, sens
+
+**Destination** :
+Arrêt que le voyageur veut atteindre. À ne pas confondre avec la Direction, qui est affichée par la course.
+_Avoid_ : Arrivée, but
+
+**Ligne directe** :
+Ligne dont au moins une course dessert la Destination après l'arrêt demandé, sans correspondance.
+_Avoid_ : Trajet direct
 
 **Référentiel** :
 Description théorique complète du réseau : lignes, arrêts, courses, horaires et calendrier.
