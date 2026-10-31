@@ -140,7 +140,7 @@ Le détail : [politique de confidentialité](docs/confidentialite.md).
 
 | Où | Comment |
 |---|---|
-| **Android** | Bientôt sur Google Play. En attendant : [construire l'APK](docs/dev/01-premiers-pas.md#étape-3--construire-lappli-android) |
+| **Android** | Bientôt sur Google Play. En attendant : [télécharger l'APK](https://github.com/pandaco/chtipasse/releases/latest) ou [le construire](docs/dev/01-premiers-pas.md#étape-3--construire-lappli-android) |
 | **Terminal** (macOS, Linux) | La commande `chti` : [guide du terminal](docs/guide/terminal.md) |
 | **Termux** (Android) | `chti` et son widget Termux : [guide Termux](docs/guide/termux.md) |
 | **Assistants IA** | Serveur MCP pour Claude Code, Claude Desktop, Antigravity : [guide](docs/guide/assistants-ia.md) |
