@@ -21,6 +21,7 @@ Dans les deux cas, l'assistant a accès aux mêmes outils, tous en **lecture seu
 | Outil (MCP) | Fonction (AppFunctions) | Ce qu'il donne |
 |---|---|---|
 | `prochains_passages` | `prochainsPassages` | Prochains passages d'une ligne à un arrêt, éventuellement vers une direction |
+| `passages_arret` | `passagesArret` | Passages de toutes les lignes à un arrêt, avec les lignes directes en priorité si une destination est donnée |
 | `lister_arrets` | `listerArrets` | Arrêts d'une ligne, dans chaque sens |
 | `station_velo` | `stationVelo` | Vélos et places libres d'une station V'Lille |
 | `autour_de_moi` | `autourDeMoi` | Arrêts et stations les plus proches d'une position, filtrables par mode |

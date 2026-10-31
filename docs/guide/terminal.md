@@ -44,6 +44,7 @@ rafraîchis automatiquement toutes les 24 h.
 | `chti bus <ligne> -d <direction>` | Liste des arrêts, pour cette direction uniquement |
 | `chti tram [arrêt] [-d <direction>] [-n <nombre>]` | Idem pour le tramway (Lille ↔ Roubaix / Tourcoing) |
 | `chti metro <1\|2> [arrêt] [-d <direction>] [-n <nombre>]` | Idem pour le métro M1 ou M2 (horaires théoriques) |
+| `chti arret <arrêt> [vers <destination>] [-n <nombre>]` | Passages de toutes les lignes à un arrêt. Avec une destination : seulement les lignes directes, sinon toutes les lignes avec un message |
 | `chti velo <station>` | Vélos disponibles et places libres des stations V'Lille correspondantes |
 | `chti velo <station> --prendre` | Seulement les vélos disponibles (pour partir) |
 | `chti velo <station> --deposer` | Seulement les places libres (pour rendre le vélo) |
@@ -96,6 +97,7 @@ chti tram -d tourcoing                   # arrêts du tram vers Tourcoing
 chti metro 1 republique -d chu
 chti metro 2 gare lille flandres -n 10   # les 10 prochaines rames dans chaque sens
 chti bus 10 gambetta -d flandres -n 5    # les 5 prochains bus vers Lille Flandres
+chti arret gare lille flandres vers gambetta  # les lignes directes vers Gambetta
 chti velo gare                           # toutes les stations V'Lille contenant « gare »
 chti autour velo 50.6366 3.0630          # les stations V'Lille les plus proches
 chti travail                             # un favori

@@ -11,7 +11,7 @@ partagent toutes la même logique, et un même jeu de tests les garde identiques
 
 ```mermaid
 flowchart TB
-    contract[("libs/contract<br/>122 cas figés :<br/>commande + heure → sortie exacte")]
+    contract[("libs/contract<br/>151 cas figés :<br/>commande + heure → sortie exacte")]
 
     shell["apps/shell/chti<br/>sh + python3<br/>terminal, Termux"]
     core["libs/* : cœur Kotlin<br/>Multiplatform<br/>JVM · Android · Node"]
@@ -80,7 +80,7 @@ L'appli demande Android 8.0 ou plus récent. Pour la comprendre de l'intérieur,
 npx nx run-many -t lint test build
 ```
 
-Cette commande lance, pour tous les projets : `shellcheck`, le typage TypeScript, les 122 cas du
+Cette commande lance, pour tous les projets : `shellcheck`, le typage TypeScript, les 151 cas du
 contrat joués par le shell, le cœur Kotlin et le serveur MCP, les règles d'architecture, les tests
 Termux simulés et la compilation. Nx saute ce qui n'a pas changé depuis la dernière fois.
 

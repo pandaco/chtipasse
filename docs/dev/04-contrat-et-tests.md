@@ -50,7 +50,7 @@ et code retour) à la référence. Les mêmes entrées doivent toujours donner e
 Le format précis des cas et des sorties est la référence de
 [`libs/contract/README.md`](../../libs/contract/README.md).
 
-**Ce que couvrent les 122 cas :** le temps réel avec propagation du retard, le passage de minuit,
+**Ce que couvrent les 151 cas :** le temps réel avec propagation du retard, le passage de minuit,
 le service du lendemain, un flux temps réel indisponible, la fin de service du métro, les filtres
 `-d` et `-n` (y compris placés avant l'arrêt), le mot `vers`, le rapprochement approximatif des
 arrêts et directions (fautes, phonétique, ex æquo proposés), `autour` (notations de la position,

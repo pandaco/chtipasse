@@ -79,6 +79,7 @@ interroger Chtipasse directement et te répondre avec les vrais horaires.
 | | |
 |---|---|
 | **Prochains passages** | Les 3 prochains passages à un arrêt, dans chaque direction ou vers celle que tu choisis, avec le temps réel quand il existe ; le service du lendemain après le dernier passage |
+| **Toutes les lignes d'un arrêt** | Les passages de chaque ligne à un arrêt, sans préciser la ligne ; avec une destination, les lignes directes qui y mènent |
 | **Arrêts d'une ligne** | La liste des arrêts, dans chaque sens |
 | **V'Lille** | Vélos disponibles et places libres d'une station, ou de toutes celles qui correspondent ; stations fermées signalées |
 | **À proximité** | Les arrêts (avec leurs lignes) et les stations V'Lille les plus proches, filtrables par mode |
@@ -158,7 +159,7 @@ TRAM — Croise Laroche  (CROISE LAROCHE 59700 MARCQ EN BAROEUL)
 
 Chtipasse existe en trois implémentations : un script shell sans dépendance, un cœur Kotlin
 Multiplatform (JVM, Android, Node) et un serveur MCP. Elles ne divergent jamais, parce qu'un
-**contrat de 122 cas figés** (une commande, une heure, la sortie exacte attendue) est joué par
+**contrat de 151 cas figés** (une commande, une heure, la sortie exacte attendue) est joué par
 chacune, **au caractère près**, à chaque modification. Le cœur suit une architecture hexagonale
 dont les règles sont vérifiées automatiquement.
 

@@ -11,7 +11,7 @@ assistants IA, réécrire la logique ailleurs faisait courir un risque : deux ve
 répondent plus la même chose.
 
 La réponse du projet tient en une règle : **le comportement est défini par des exemples, pas par du
-code.** `libs/contract` contient 122 cas. Chacun associe une commande et une heure figée à la sortie
+code.** `libs/contract` contient 151 cas. Chacun associe une commande et une heure figée à la sortie
 exacte attendue. Toute implémentation doit les reproduire **au caractère près** :
 
 | Implémentation | Exécuteur du contrat |

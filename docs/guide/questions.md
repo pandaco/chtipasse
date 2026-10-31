@@ -25,6 +25,12 @@ théorique**. S'il n'y a plus de service ce soir, les premiers départs du lende
 
 Sans arrêt (« bus 10 »), tu obtiens la liste des arrêts de la ligne, dans chaque sens.
 
+### Toutes les lignes d'un arrêt
+
+Dis le mot « arrêt » sans nommer de ligne, par exemple « Prochains passages à l'arrêt Gare Lille
+Flandres ». Ajoute « vers Gambetta » pour garder les lignes directes qui y mènent. S'il n'y en a
+aucune, Chtipasse te le dit et donne toutes les lignes de l'arrêt, sans chercher de correspondance.
+
 ## 2. V'Lille
 
 Le nombre de vélos disponibles et de places libres d'une station :
