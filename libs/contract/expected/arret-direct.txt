@@ -1,0 +1,17 @@
+
+Gare Lille Flandres  (GARE LILLE FLANDRES 59000 LILLE)
+  Lignes directes vers Gambetta
+
+Métro 1
+  → Lille Chu - Eurasanté
+     12:47  dans 2 min     🕒 théorique
+     12:50  dans 5 min     🕒 théorique
+
+Bus 10
+  → Lomme Lomme Hegel
+     12:52  dans 6 min     ⏱  temps réel
+     13:21  dans 35 min    🕒 théorique
+  → Lille Chu - Centre O. Lambret
+     13:35  dans 49 min    🕒 théorique
+     14:01  dans 1 h 15    🕒 théorique
+[exit 0]

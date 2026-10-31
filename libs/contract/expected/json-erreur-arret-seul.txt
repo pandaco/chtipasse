@@ -1,0 +1,7 @@
+{
+  "type": "error",
+  "code": "missing_stop",
+  "message": "précise un arrêt, ex : chti arret gambetta",
+  "details": {}
+}
+[exit 1]

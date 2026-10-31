@@ -10,6 +10,7 @@ import fr.chtipasse.application.FindFavorite
 import fr.chtipasse.application.FindNearby
 import fr.chtipasse.application.GetBikeStations
 import fr.chtipasse.application.GetDepartures
+import fr.chtipasse.application.GetStopBoard
 import fr.chtipasse.application.InterpretUtterance
 import fr.chtipasse.application.ListFavorites
 import fr.chtipasse.application.Notice
@@ -28,6 +29,7 @@ interface Console {
 /** Cas d'usage dont la commande a besoin, assemblés par la racine de composition */
 class ChtiServices(
     val departures: GetDepartures,
+    val stopBoard: GetStopBoard,
     val bikeStations: GetBikeStations,
     val nearby: FindNearby,
     val listFavorites: ListFavorites,
@@ -107,6 +109,12 @@ class Chti(private val services: ChtiServices, zone: TimeZone) {
                         json.stopList(result)
                     }
                 }
+            }
+        }
+        is Command.StopBoard -> {
+            val result = services.stopBoard.execute(command.stop, command.destination, command.count, notices(mode, console))
+            output(mode, console, { text.stopBoard(result) }, { voice.stopBoard(result) }, { brief.stopBoard(result) }) {
+                json.stopBoard(result)
             }
         }
         is Command.BikeStations -> {

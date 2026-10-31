@@ -127,3 +127,32 @@ json-approx-ambigu         | MIDI   | aucun        | --json bus 10 marie
 json-autour                | MINUIT | aucun        | --json autour 50.6363 3.0640 -n 2
 json-erreur-autour         | MINUIT | aucun        | --json autour abc
 json-autour-tram           | MINUIT | aucun        | --json autour tram 50.6363 3.0640 -n 1
+arret-toutes-lignes        | MIDI   | rt-midi.pb   | arret gare lille flandres
+arret-accent-nombre        | MIDI   | rt-midi.pb   | arrêt gambetta -n 1
+arret-direct               | MIDI   | rt-midi.pb   | arret gare lille flandres vers gambetta
+arret-direct-option        | MIDI   | rt-midi.pb   | arret --vers=marais gambetta --nombre=1
+arret-sans-direct          | MIDI   | rt-midi.pb   | arret marais vers pont de bois
+arret-sens-inverse         | MIDI   | rt-midi.pb   | arret lomme hegel vers lomme hegel
+arret-sans-temps-reel      | SOIR   | aucun        | arret gare lille flandres
+arret-metro-seul           | SOIR   | aucun        | arret rihour
+arret-ambigu               | MIDI   | rt-midi.pb   | arret pont
+arret-exact                | MIDI   | rt-midi.pb   | arret clemenceau
+arret-flou                 | MIDI   | rt-midi.pb   | arret gambeta
+arret-inconnu              | MIDI   | rt-midi.pb   | arret zzz
+arret-destination-ambigue  | MIDI   | rt-midi.pb   | arret marais vers pont
+arret-destination-inconnue | MIDI   | rt-midi.pb   | arret marais vers zzz
+erreur-arret-seul          | MIDI   | rt-midi.pb   | arret
+erreur-arret-nombre        | MIDI   | rt-midi.pb   | arret marais -n 0
+erreur-arret-option-vers   | MIDI   | rt-midi.pb   | arret marais --vers
+voix-arret                 | MIDI   | rt-midi.pb   | --voix arret victoire
+voix-arret-direct          | MIDI   | rt-midi.pb   | --voix arret gare lille flandres vers gambetta
+voix-arret-sans-direct     | MIDI   | rt-midi.pb   | --voix arret marais vers pont de bois
+voix-arret-ambigu          | MIDI   | rt-midi.pb   | --voix arret pont
+vocal-arret                | MIDI   | rt-midi.pb   | vocal prochains passages à l'arrêt gare lille flandres vers gambetta
+vocal-arret-simple         | MIDI   | rt-midi.pb   | vocal arrêt victoire
+json-arret                 | MIDI   | rt-midi.pb   | --json arret victoire -n 1
+json-arret-direct          | MIDI   | rt-midi.pb   | --json arret gare lille flandres vers gambetta -n 1
+json-arret-sans-direct     | SOIR   | aucun        | --json arret marais vers pont de bois -n 1
+json-erreur-arret-ambigu   | MIDI   | rt-midi.pb   | --json arret pont
+json-erreur-arret-inconnu  | MIDI   | rt-midi.pb   | --json arret zzz
+json-erreur-arret-seul     | MIDI   | rt-midi.pb   | --json arret

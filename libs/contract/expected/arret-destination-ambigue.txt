@@ -1,0 +1,9 @@
+chti : plusieurs arrêts correspondent à « pont »
+arrêts possibles :
+  • Pont De Bois
+  • Pont De Wasquehal
+  • Pont Hydraulique
+  • Pont Neuf
+  • Pont Royal
+  • Pont Supérieur
+[exit 1]

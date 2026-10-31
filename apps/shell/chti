@@ -23,6 +23,7 @@ Usage :
   chti bus <ligne> [arrêt] [-d direction] [-n nombre]   ex : chti bus 10 gambetta -d flandres -n 5
   chti tram [arrêt] [-d direction] [-n nombre]          ex : chti tram croise laroche -d roubaix
   chti metro <1|2> [arrêt] [-d direction] [-n nombre]   ex : chti metro 1 republique -d chu   (théorique)
+  chti arret <arrêt> [vers destination] [-n nombre]     ex : chti arret gare lille flandres vers gambetta
   chti velo <station> [--prendre|--deposer]             ex : chti velo rihour --prendre
   chti autour [mode] <latitude> <longitude> [-n nombre] ex : chti autour velo 50.6366 3.0630
   chti <favori>                                         ex : chti travail
@@ -35,6 +36,8 @@ Usage :
 Sans arrêt, la liste des arrêts de la ligne est affichée.
 -d / --direction / --vers : ne garde que les courses dont la destination contient ce texte.
   « vers » s'écrit aussi sans tiret : chti tram croise laroche vers roubaix
+Avec arret, vers désigne l'arrêt à atteindre : les lignes directes d'abord, sinon toutes les lignes
+  de l'arrêt ; 2 passages par direction par défaut.
 -n / --nombre : nombre de passages affichés par direction (3 par défaut) ; avec autour, nombre
   d'arrêts et de stations V'Lille.
 --prendre / --deposer : n'affiche que les vélos disponibles / que les places libres.
@@ -602,6 +605,74 @@ def iso(ts):
     return datetime.fromtimestamp(ts, TZ).isoformat(timespec="seconds")
 
 
+def active_dates(gtfs, now):
+    active = defaultdict(set)  # service_id -> dates actives (veille / jour J / lendemain)
+    wanted = {d.strftime("%Y%m%d"): d for d in service_dates(now)}
+    with open(f"{gtfs}/calendar_dates.txt", encoding="utf-8-sig") as f:
+        for ln in f:
+            parts = ln.rstrip("\r\n").split(",")
+            if len(parts) == 3 and parts[1] in wanted and parts[2] == "1":
+                active[parts[0]].add(wanted[parts[1]])
+    return active
+
+
+def collect_events(trips, sched, sids, rt, active, now, stop_name):
+    # stop_id -> {(timestamp, destination, temps_réel)} des courses trips aux quais sids
+    events = defaultdict(set)
+    for tid, trip in trips.items():
+        stl = sorted(sched.get(tid, []))
+        if not stl:
+            continue
+        dest = trip["trip_headsign"] or stop_name(stl[-1][1])
+        info = rt.get(tid)
+        if info is None:
+            for d in active.get(trip["service_id"], ()):
+                base = midnight(d)
+                for _, sid, sec in stl:
+                    if sid in sids:
+                        events[sid].add((base + sec, dest, False))
+            continue
+        if info["cancelled"]:
+            continue
+        for sid, t in rt_times(stl, info, active.get(trip["service_id"]) or service_dates(now)).items():
+            if sid in sids:
+                events[sid].add((t, dest, True))
+    return events
+
+
+def by_direction(events):
+    # Passages (triés) par destination, la plus proche d'abord
+    by_dest = defaultdict(list)
+    for e in events:
+        by_dest[e[1]].append(e)
+    return sorted(by_dest.items(), key=lambda kv: kv[1][0][0])
+
+
+def directions_doc(events, count, now_ts):
+    return [{"headsign": dest, "departures": [
+        {"time": iso(t), "minutes": max(0, round((t - now_ts) / 60)), "realtime": live}
+        for t, _, live in evs[:count]]}
+        for dest, evs in by_direction(events)]
+
+
+def print_directions(events, count, now_ts):
+    if not events:
+        print("  aucun passage prévu")
+        return
+    for dest, evs in by_direction(events):
+        print(f"  → {dest}")
+        for t, _, live in evs[:count]:
+            mins = round((t - now_ts) / 60)
+            if mins <= 0:
+                when = "à l'approche"
+            elif mins < 60:
+                when = f"dans {mins} min"
+            else:
+                when = f"dans {mins // 60} h {mins % 60:02d}"
+            hhmm = datetime.fromtimestamp(t, TZ).strftime("%H:%M")
+            print(f"     {hhmm}  {when:<14} {'⏱  temps réel' if live else '🕒 théorique'}")
+
+
 def departures(gtfs, rt_path, line, query, direction, count, warnings=""):
     count = int(count)
     route = next((r for r in rows(f"{gtfs}/routes.txt") if r["route_short_name"].upper() == line.upper()), None)
@@ -702,76 +773,150 @@ def departures(gtfs, rt_path, line, query, direction, count, warnings=""):
     now_ts = now.timestamp()
     rt = read_rt(rt_path, trips.keys()) if rt_path else {}
 
-    active = defaultdict(set)  # service_id -> dates actives (veille / jour J / lendemain)
-    wanted = {d.strftime("%Y%m%d"): d for d in service_dates(now)}
-    with open(f"{gtfs}/calendar_dates.txt", encoding="utf-8-sig") as f:
-        for ln in f:
-            parts = ln.rstrip("\r\n").split(",")
-            if len(parts) == 3 and parts[1] in wanted and parts[2] == "1":
-                active[parts[0]].add(wanted[parts[1]])
+    active = active_dates(gtfs, now)
 
-    all_sids = set().union(*matched.values())
-    events = defaultdict(set)  # stop_id -> {(timestamp, destination, temps_réel)}
-    for tid, trip in trips.items():
-        stl = sorted(sched.get(tid, []))
-        if not stl:
-            continue
-        dest = trip["trip_headsign"] or area_name(area(stl[-1][1]))
-        info = rt.get(tid)
-        if info is None:
-            for d in active.get(trip["service_id"], ()):
-                base = midnight(d)
-                for _, sid, sec in stl:
-                    if sid in all_sids:
-                        events[sid].add((base + sec, dest, False))
-            continue
-        if info["cancelled"]:
-            continue
-        for sid, t in rt_times(stl, info, active.get(trip["service_id"]) or service_dates(now)).items():
-            if sid in all_sids:
-                events[sid].add((t, dest, True))
+    events = collect_events(trips, sched, set().union(*matched.values()), rt, active, now, lambda sid: area_name(area(sid)))
 
     doc_stops = []
     for aid, sids in sorted(matched.items(), key=lambda kv: area_name(kv[0])):
         events_here = sorted(e for sid in sids for e in events[sid] if e[0] >= now_ts - 30)
         if JSON:
-            by_dest = defaultdict(list)
-            for e in events_here:
-                by_dest[e[1]].append(e)
             doc_stops.append({
                 "id": aid, "name": area_name(aid),
                 "description": stops.get(aid, {}).get("stop_desc", "").strip(" -"),
-                "directions": [{"headsign": dest, "departures": [
-                    {"time": iso(t), "minutes": max(0, round((t - now_ts) / 60)), "realtime": live}
-                    for t, _, live in evs[:count]]}
-                    for dest, evs in sorted(by_dest.items(), key=lambda kv: kv[1][0][0])]})
+                "directions": directions_doc(events_here, count, now_ts)})
             continue
         if VOICE:
             say_departures(route, area_name(aid), events_here, count, now_ts)
             continue
         s = stops.get(aid, {})
         print(f"\n{route['route_short_name']} — {area_name(aid)}  ({s.get('stop_desc', '').strip(' -')})")
-        if not events_here:
-            print("  aucun passage prévu")
-            continue
-        by_dest = defaultdict(list)
-        for e in events_here:
-            by_dest[e[1]].append(e)
-        for dest, evs in sorted(by_dest.items(), key=lambda kv: kv[1][0][0]):
-            print(f"  → {dest}")
-            for t, _, live in evs[:count]:
-                mins = round((t - now_ts) / 60)
-                if mins <= 0:
-                    when = "à l'approche"
-                elif mins < 60:
-                    when = f"dans {mins} min"
-                else:
-                    when = f"dans {mins // 60} h {mins % 60:02d}"
-                hhmm = datetime.fromtimestamp(t, TZ).strftime("%H:%M")
-                print(f"     {hhmm}  {when:<14} {'⏱  temps réel' if live else '🕒 théorique'}")
+        print_directions(events_here, count, now_ts)
     if JSON:
         emit({"type": "departures", "line": line_info(route), "now": iso(now_ts), "stops": doc_stops,
               "warnings": [{"code": w, "message": WARNING_MESSAGES[w]} for w in warnings.split(",") if w]})
+
+
+# --- Passages à un arrêt, toutes lignes ---
+
+def find_stop(stops, query):
+    # Zone d'arrêt du réseau : nom exact, sinon nom qui contient la demande, sinon le plus proche.
+    # Deux zones de même nom comptent pour un seul arrêt. Renvoie (zone, nom, quais)
+    names = defaultdict(set)  # zone d'arrêt -> noms comparés
+    quays = defaultdict(set)  # zone d'arrêt -> elle-même et ses quais
+    for sid, s in stops.items():
+        aid = s.get("parent_station") or sid
+        names[aid] |= {stops.get(aid, s)["stop_name"], s["stop_name"]}
+        quays[aid].add(sid)
+
+    def zone_name(aid):
+        return stops[aid]["stop_name"] if aid in stops else aid
+
+    needle = fold(query)
+    found = [a for a in names if needle and fold(zone_name(a)) == needle]
+    found = found or [a for a in names if needle and any(needle in fold(n) for n in names[a])]
+    if not found:
+        gaps = {}
+        for aid, ns in names.items():
+            near = [g for g in (approx_gap(query, n) for n in ns) if g is not None]
+            if near:
+                gaps[aid] = min(near)
+        found = [a for a, g in gaps.items() if g == min(gaps.values())]
+    labels = sorted({zone_name(a) for a in found})
+    if not labels:
+        die("unknown_stop", f"aucun arrêt ne correspond à « {query} »")
+    if len(labels) > 1:
+        die("ambiguous_stop", f"plusieurs arrêts correspondent à « {query} »", ("arrêts possibles", "suggestions", labels))
+    return min(found), labels[0], set().union(*(quays[a] for a in found))
+
+
+def stop_board(gtfs, rt_path, query, destination, count, warnings=""):
+    count = int(count)
+    stops = {r["stop_id"]: r for r in rows(f"{gtfs}/stops.txt")}
+    aid, name, quays = find_stop(stops, query)
+    target = find_stop(stops, destination) if destination else None
+    trips_of = defaultdict(dict)  # route_id -> trip_id -> course
+    for r in rows(f"{gtfs}/trips.txt"):
+        trips_of[r["route_id"]][r["trip_id"]] = r
+
+    # Lignes de l'arrêt, dans l'ordre du référentiel : (ligne, courses, passages)
+    board = []
+    for route in rows(f"{gtfs}/routes.txt"):
+        path = f"{gtfs}/idx/{route['route_id']}.tsv"
+        if not os.path.exists(path):
+            continue
+        sched = defaultdict(list)  # trip_id -> [(seq, stop_id, secondes)]
+        served = False
+        with open(path, encoding="utf-8") as f:
+            for ln in f:
+                tid, sid, seq, hms = ln.rstrip("\n").split("\t")
+                sched[tid].append((int(seq), sid, to_sec(hms)))
+                served = served or sid in quays
+        if served:
+            board.append((route, trips_of[route["route_id"]], sched))
+
+    direct = False
+    if target:
+        def is_direct(stl):
+            here = [seq for seq, sid, _ in stl if sid in quays]
+            there = [seq for seq, sid, _ in stl if sid in target[2]]
+            return bool(here and there) and min(here) < max(there)
+        kept = []
+        for route, trips, sched in board:
+            through = {tid: t for tid, t in trips.items() if is_direct(sched.get(tid, []))}
+            if through:
+                kept.append((route, through, sched))
+        if kept:
+            direct, board = True, kept
+
+    # Le métro n'a pas de temps réel : le flux ne manque que pour les autres lignes
+    if not rt_path and any(route["route_short_name"] not in ("M1", "M2") for route, _, _ in board):
+        warnings = f"{warnings},realtime_unavailable" if warnings else "realtime_unavailable"
+        if not VOICE and not JSON:
+            print(f"chti : {WARNING_MESSAGES['realtime_unavailable']}", file=sys.stderr)
+    now = datetime.fromtimestamp(int(os.environ["CHTI_NOW"]), TZ) if os.environ.get("CHTI_NOW") else datetime.now(TZ)
+    now_ts = now.timestamp()
+    active = active_dates(gtfs, now)
+    tracked = {tid for route, trips, _ in board if route["route_short_name"] not in ("M1", "M2") for tid in trips}
+    rt = read_rt(rt_path, tracked) if rt_path else {}
+
+    def stop_name(sid):
+        s = stops.get(sid, {})
+        return stops.get(s.get("parent_station") or sid, {}).get("stop_name", sid)
+
+    lines = []
+    for route, trips, sched in board:
+        events = collect_events(trips, sched, quays, rt, active, now, stop_name)
+        # Ensemble : une course peut desservir deux quais de l'arrêt à la même heure
+        lines.append((route, sorted({e for sid in quays for e in events[sid] if e[0] >= now_ts - 30})))
+    lines.sort(key=lambda line: line[1][0][0] if line[1] else math.inf)  # tri stable : ordre du référentiel à égalité
+
+    description = stops.get(aid, {}).get("stop_desc", "").strip(" -")
+    if JSON:
+        emit({"type": "stop_departures", "now": iso(now_ts),
+              "stop": {"id": aid, "name": name, "description": description},
+              "destination": {"name": target[1], "direct": direct} if target else None,
+              "lines": [{"line": line_info(route), "directions": directions_doc(events, count, now_ts)}
+                        for route, events in lines],
+              "warnings": [{"code": w, "message": WARNING_MESSAGES[w]} for w in warnings.split(",") if w]})
+        return
+    if VOICE:
+        if target and not direct:
+            print(f"Aucune ligne directe vers {target[1]}.")
+        if not lines:
+            print(f"Arrêt {name} : aucune ligne ne le dessert.")
+        for route, events in lines:
+            say_departures(route, name, events, count, now_ts)
+        return
+    print(f"\n{name}  ({description})")
+    if target:
+        print(f"  Lignes directes vers {target[1]}" if direct
+              else f"  Aucune ligne directe vers {target[1]} : toutes les lignes de l'arrêt")
+    if not lines:
+        print("  aucune ligne ne dessert cet arrêt")
+    for route, events in lines:
+        print(f"\n{spoken_line(route)}")
+        print_directions(events, count, now_ts)
 
 
 def spoken_line(route):
@@ -1099,6 +1244,10 @@ def parse_phrase(fav_path, phrase):
         return [favorites[spoken_key(" ".join(body))]]
 
     head, rest = body[0], body[1:]
+    known = ("bus", "ligne", "liane", "metro", "metros", "tram", "tramway", "velo", "velos", "vlille")
+    # « à l'arrêt marais vers flandres », sans ligne : toutes les lignes de l'arrêt
+    if head not in known and body[:2] != ["v", "lille"] and "arret" in words[:len(words) - len(body)]:
+        return ["arret", *body, *(["vers", *direction] if direction else [])]
     if head in ("bus", "ligne", "liane"):
         if not rest:
             die("missing_line", f"Quelle ligne ? {EXAMPLE}")
@@ -1143,6 +1292,8 @@ if mode == "index":
     build_index(sys.argv[2])
 elif mode == "departures":
     departures(*sys.argv[2:9])
+elif mode == "board":
+    stop_board(*sys.argv[2:8])
 elif mode == "position":
     parse_position(sys.argv[2:])
 elif mode == "nearby":
@@ -1225,7 +1376,59 @@ transit() {
 	departures "$line" "$stop" "$direction" "$count"
 }
 
+# Passages à un arrêt, toutes lignes : mots de l'arrêt, « vers » et la destination, -n
+board() {
+	stop=""
+	destination=""
+	count=2
+	after_vers=0
+	while [ $# -gt 0 ]; do
+		case "$1" in
+		vers)
+			after_vers=1
+			shift
+			;;
+		--vers)
+			[ $# -ge 2 ] || die missing_option_value "option $1 : précise un arrêt, ex : $1 flandres"
+			destination=$2
+			shift 2
+			;;
+		--vers=*)
+			destination=${1#*=}
+			shift
+			;;
+		-n | --nombre)
+			[ $# -ge 2 ] || die missing_option_value "option $1 : précise un nombre, ex : $1 5"
+			count=$2
+			shift 2
+			;;
+		--nombre=*)
+			count=${1#*=}
+			shift
+			;;
+		*)
+			if [ "$after_vers" = 1 ]; then
+				destination="${destination:+$destination }$1"
+			else
+				stop="${stop:+$stop }$1"
+			fi
+			shift
+			;;
+		esac
+	done
+	case "$count" in
+	'' | *[!0-9]* | 0) die invalid_count "nombre de passages invalide : « $count » (entier ≥ 1 attendu)" ;;
+	esac
+	[ -n "$stop" ] || die missing_stop "précise un arrêt, ex : chti arret gambetta"
+	need python3
+	gtfs_refresh
+	rt=""
+	if fetch "$RT_URL" "$TMP/rt.pb"; then rt="$TMP/rt.pb"; fi
+	run_py board "$CACHE/gtfs" "$rt" "$stop" "$destination" "$count" "${WARNINGS:-}"
+}
+
 case "$cmd" in
+arret | arrêt) board "$@" ;;
 bus)
 	[ $# -ge 1 ] || die missing_line "précise une ligne, ex : chti bus 10"
 	transit "$@"

@@ -1,0 +1,6 @@
+Tram, arrêt Victoire, vers Tourcoing Tourcoing Centre : dans 2 minutes, puis dans 14 minutes.
+Tram, arrêt Victoire, vers Lille Gare Lille Flandres : dans 10 minutes, puis dans 22 minutes.
+Bus 10, arrêt Victoire, vers Lille Gare Lille Flandres : dans 5 minutes (prévu), puis dans 19 minutes.
+Bus 10, arrêt Victoire, vers Lomme Lomme Hegel : dans 7 minutes, puis dans 9 minutes.
+Bus 10, arrêt Victoire, vers Lille Chu - Centre O. Lambret : dans 21 minutes, puis dans 53 minutes.
+[exit 0]

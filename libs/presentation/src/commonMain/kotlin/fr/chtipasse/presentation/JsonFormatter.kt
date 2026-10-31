@@ -5,9 +5,11 @@ import fr.chtipasse.application.ChtiError
 import fr.chtipasse.application.Departures
 import fr.chtipasse.application.FavoritesListing
 import fr.chtipasse.application.Nearby
+import fr.chtipasse.application.StopBoard
 import fr.chtipasse.application.StopList
 import fr.chtipasse.domain.BikeMode
 import fr.chtipasse.domain.BikeStation
+import fr.chtipasse.domain.HeadsignDepartures
 import fr.chtipasse.domain.Line
 import kotlinx.datetime.TimeZone
 
@@ -31,24 +33,47 @@ internal class JsonFormatter(private val zone: TimeZone) {
                     "id" to Json.Str(stop.stopId),
                     "name" to Json.Str(stop.name),
                     "description" to Json.Str(stop.description),
-                    "directions" to Json.arr(
-                        stop.directions.map { direction ->
-                            Json.obj(
-                                "headsign" to Json.Str(direction.headsign),
-                                "departures" to Json.arr(
-                                    direction.departures.map {
-                                        Json.obj(
-                                            "time" to Json.Str(isoLocal(it.time, zone)),
-                                            "minutes" to Json.Num(maxOf(0, minutesUntil(it.time, result.now))),
-                                            "realtime" to Json.Bool(it.realtime),
-                                        )
-                                    },
-                                ),
-                            )
-                        },
-                    ),
+                    "directions" to directions(stop.directions, result.now),
                 )
             },
+        ),
+        "warnings" to Json.arr(
+            result.warnings.mapNotNull { notice ->
+                notice.warningCode()?.let { Json.obj("code" to Json.Str(it), "message" to Json.Str(notice.text())) }
+            },
+        ),
+    )
+
+    private fun directions(directions: List<HeadsignDepartures>, now: Long) = Json.arr(
+        directions.map { direction ->
+            Json.obj(
+                "headsign" to Json.Str(direction.headsign),
+                "departures" to Json.arr(
+                    direction.departures.map {
+                        Json.obj(
+                            "time" to Json.Str(isoLocal(it.time, zone)),
+                            "minutes" to Json.Num(maxOf(0, minutesUntil(it.time, now))),
+                            "realtime" to Json.Bool(it.realtime),
+                        )
+                    },
+                ),
+            )
+        },
+    )
+
+    fun stopBoard(result: StopBoard) = Json.obj(
+        "type" to Json.Str("stop_departures"),
+        "now" to Json.Str(isoLocal(result.now, zone)),
+        "stop" to Json.obj(
+            "id" to Json.Str(result.stopId),
+            "name" to Json.Str(result.name),
+            "description" to Json.Str(result.description),
+        ),
+        "destination" to (
+            result.destination?.let { Json.obj("name" to Json.Str(it.name), "direct" to Json.Bool(it.direct)) } ?: Json.str(null)
+            ),
+        "lines" to Json.arr(
+            result.lines.map { Json.obj("line" to line(it.line), "directions" to directions(it.directions, result.now)) },
         ),
         "warnings" to Json.arr(
             result.warnings.mapNotNull { notice ->

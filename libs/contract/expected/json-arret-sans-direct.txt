@@ -1,0 +1,63 @@
+{
+  "type": "stop_departures",
+  "now": "2026-10-10T23:50:00+02:00",
+  "stop": {
+    "id": "1008",
+    "name": "Marais",
+    "description": "LOMME MARAIS 59160 LOMME"
+  },
+  "destination": {
+    "name": "Pont De Bois",
+    "direct": false
+  },
+  "lines": [
+    {
+      "line": {
+        "id": "10",
+        "name": "10",
+        "mode": "bus",
+        "label": "Bus 10",
+        "description": "LOMME HEGEL-CHU O LAMBRET/ LILLE FLANDRES"
+      },
+      "directions": [
+        {
+          "headsign": "Lille Gare Lille Flandres",
+          "departures": [
+            {
+              "time": "2026-10-10T23:50:00+02:00",
+              "minutes": 0,
+              "realtime": false
+            }
+          ]
+        },
+        {
+          "headsign": "Lomme Lomme Hegel",
+          "departures": [
+            {
+              "time": "2026-10-11T00:01:00+02:00",
+              "minutes": 11,
+              "realtime": false
+            }
+          ]
+        },
+        {
+          "headsign": "Lille Chu - Centre O. Lambret",
+          "departures": [
+            {
+              "time": "2026-10-11T07:52:00+02:00",
+              "minutes": 482,
+              "realtime": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "warnings": [
+    {
+      "code": "realtime_unavailable",
+      "message": "flux temps réel indisponible, horaires théoriques uniquement"
+    }
+  ]
+}
+[exit 0]

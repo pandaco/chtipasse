@@ -1,0 +1,4 @@
+Métro 1, arrêt Gare Lille Flandres, vers Lille Chu - Eurasanté : dans 2 minutes, puis dans 5 minutes. Horaires théoriques.
+Bus 10, arrêt Gare Lille Flandres, vers Lomme Lomme Hegel : dans 6 minutes, puis dans 35 minutes (prévu).
+Bus 10, arrêt Gare Lille Flandres, vers Lille Chu - Centre O. Lambret : dans 49 minutes, puis à 14 h 01. Horaires théoriques.
+[exit 0]

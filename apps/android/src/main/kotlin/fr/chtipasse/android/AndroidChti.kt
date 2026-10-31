@@ -15,6 +15,7 @@ import fr.chtipasse.application.FindFavorite
 import fr.chtipasse.application.FindNearby
 import fr.chtipasse.application.GetBikeStations
 import fr.chtipasse.application.GetDepartures
+import fr.chtipasse.application.GetStopBoard
 import fr.chtipasse.application.InterpretUtterance
 import fr.chtipasse.application.ListFavorites
 import fr.chtipasse.application.Nearby
@@ -52,6 +53,7 @@ class AndroidChti(context: Context, private val profile: NetworkProfile = Networ
     private val chti = Chti(
         ChtiServices(
             departures = GetDepartures(gtfs.timetable, gtfs, GtfsRealtimeFeed { fetch(profile.realtimeUrl) }, clock, profile),
+            stopBoard = GetStopBoard(gtfs.timetable, gtfs, GtfsRealtimeFeed { fetch(profile.realtimeUrl) }, clock, profile),
             bikeStations = GetBikeStations(bikeShare, clock),
             nearby = findNearby,
             listFavorites = listFavorites,

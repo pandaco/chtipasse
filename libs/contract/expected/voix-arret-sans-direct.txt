@@ -1,0 +1,5 @@
+Aucune ligne directe vers Pont De Bois.
+Bus 10, arrêt Marais, vers Lille Gare Lille Flandres : dans 7 minutes, puis dans 30 minutes.
+Bus 10, arrêt Marais, vers Lille Chu - Centre O. Lambret : dans 11 minutes, puis dans 33 minutes.
+Bus 10, arrêt Marais, vers Lomme Lomme Hegel : dans 18 minutes, puis dans 21 minutes.
+[exit 0]

@@ -1,0 +1,17 @@
+
+Gambetta  (GAMBETTA STATION DU MÉTRO M1)
+
+Métro 1
+  → Villeneuve D Ascq 4 Cantons Stade P. Mauroy
+     12:45  à l'approche   🕒 théorique
+  → Lille Chu - Eurasanté
+     12:48  dans 2 min     🕒 théorique
+
+Bus 10
+  → Lille Gare Lille Flandres
+     12:48  dans 2 min     🕒 théorique
+  → Lille Chu - Centre O. Lambret
+     12:54  dans 8 min     ⏱  temps réel
+  → Lomme Lomme Hegel
+     13:08  dans 23 min    ⏱  temps réel
+[exit 0]

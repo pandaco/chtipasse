@@ -1,0 +1,11 @@
+
+Rihour  (RIHOUR STATION DU MÉTRO M1)
+
+Métro 1
+  → Lille Chu - Eurasanté
+     23:51  dans 2 min     🕒 théorique
+     23:56  dans 6 min     🕒 théorique
+  → Villeneuve D Ascq 4 Cantons Stade P. Mauroy
+     23:53  dans 3 min     🕒 théorique
+     23:57  dans 8 min     🕒 théorique
+[exit 0]

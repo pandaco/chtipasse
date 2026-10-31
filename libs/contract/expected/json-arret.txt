@@ -1,0 +1,86 @@
+{
+  "type": "stop_departures",
+  "now": "2026-10-10T12:46:00+02:00",
+  "stop": {
+    "id": "1851",
+    "name": "Victoire",
+    "description": "VICTOIRE 59200 TOURCOING"
+  },
+  "destination": null,
+  "lines": [
+    {
+      "line": {
+        "id": "71",
+        "name": "TRAM",
+        "mode": "tram",
+        "label": "Tram",
+        "description": "LILLE <> ROUBAIX / TOURCOING"
+      },
+      "directions": [
+        {
+          "headsign": "Tourcoing Tourcoing Centre",
+          "departures": [
+            {
+              "time": "2026-10-10T12:48:04+02:00",
+              "minutes": 2,
+              "realtime": true
+            }
+          ]
+        },
+        {
+          "headsign": "Lille Gare Lille Flandres",
+          "departures": [
+            {
+              "time": "2026-10-10T12:55:53+02:00",
+              "minutes": 10,
+              "realtime": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "line": {
+        "id": "10",
+        "name": "10",
+        "mode": "bus",
+        "label": "Bus 10",
+        "description": "LOMME HEGEL-CHU O LAMBRET/ LILLE FLANDRES"
+      },
+      "directions": [
+        {
+          "headsign": "Lille Gare Lille Flandres",
+          "departures": [
+            {
+              "time": "2026-10-10T12:51:00+02:00",
+              "minutes": 5,
+              "realtime": false
+            }
+          ]
+        },
+        {
+          "headsign": "Lomme Lomme Hegel",
+          "departures": [
+            {
+              "time": "2026-10-10T12:52:40+02:00",
+              "minutes": 7,
+              "realtime": true
+            }
+          ]
+        },
+        {
+          "headsign": "Lille Chu - Centre O. Lambret",
+          "departures": [
+            {
+              "time": "2026-10-10T13:07:27+02:00",
+              "minutes": 21,
+              "realtime": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "warnings": []
+}
+[exit 0]

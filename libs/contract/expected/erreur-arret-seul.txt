@@ -1,0 +1,2 @@
+chti : précise un arrêt, ex : chti arret gambetta
+[exit 1]

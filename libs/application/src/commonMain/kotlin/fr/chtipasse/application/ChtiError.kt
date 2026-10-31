@@ -20,6 +20,13 @@ sealed class ChtiError(val code: String) : Exception(code) {
     /** Demande à l'oral sans arrêt : [example] = « bus 10 gare lille flandres » */
     class MissingStop(val example: String) : ChtiError("missing_stop")
 
+    // Arrêt du réseau, sans ligne (arret)
+    class MissingBoardStop : ChtiError("missing_stop")
+    class UnknownNetworkStop(val query: String) : ChtiError("unknown_stop")
+
+    /** Plusieurs arrêts du réseau correspondent à [query] : [suggestions] à faire choisir */
+    class AmbiguousNetworkStop(val query: String, val suggestions: List<String>) : ChtiError("ambiguous_stop")
+
     // V'Lille
     class MissingStation : ChtiError("missing_station")
     class BikeServiceUnreachable : ChtiError("bike_service_unreachable")
@@ -35,7 +42,7 @@ sealed class ChtiError(val code: String) : Exception(code) {
     class MissingLine : ChtiError("missing_line")
     class UnknownMetro : ChtiError("unknown_metro")
     class MissingOptionValue(val option: String, val expected: Expected) : ChtiError("missing_option_value") {
-        enum class Expected { DIRECTION, COUNT }
+        enum class Expected { DIRECTION, STOP, COUNT }
     }
     class InvalidCount(val value: String) : ChtiError("invalid_count")
     class UnknownCommand(val command: String) : ChtiError("unknown_command")

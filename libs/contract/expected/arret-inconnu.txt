@@ -1,0 +1,2 @@
+chti : aucun arrêt ne correspond à « zzz »
+[exit 1]

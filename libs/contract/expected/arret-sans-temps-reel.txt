@@ -1,0 +1,34 @@
+chti : flux temps réel indisponible, horaires théoriques uniquement
+
+Gare Lille Flandres  (GARE LILLE FLANDRES 59000 LILLE)
+
+Métro 1
+  → Villeneuve D Ascq 4 Cantons Stade P. Mauroy
+     23:50  à l'approche   🕒 théorique
+     23:54  dans 5 min     🕒 théorique
+  → Lille Chu - Eurasanté
+     23:50  dans 1 min     🕒 théorique
+     23:54  dans 5 min     🕒 théorique
+
+Tram
+  → Roubaix Eurotéléport
+     23:55  dans 5 min     🕒 théorique
+     23:55  dans 5 min     🕒 théorique
+  → Lille Gare Lille Flandres
+     23:59  dans 10 min    🕒 théorique
+     00:00  dans 11 min    🕒 théorique
+  → Tourcoing Tourcoing Centre
+     00:10  dans 20 min    🕒 théorique
+     00:10  dans 20 min    🕒 théorique
+
+Bus 10
+  → Lomme Lomme Hegel
+     23:59  dans 9 min     🕒 théorique
+     00:31  dans 41 min    🕒 théorique
+  → Lille Gare Lille Flandres
+     00:21  dans 31 min    🕒 théorique
+     00:51  dans 1 h 01    🕒 théorique
+  → Lille Chu - Centre O. Lambret
+     07:21  dans 7 h 31    🕒 théorique
+     07:53  dans 8 h 03    🕒 théorique
+[exit 0]

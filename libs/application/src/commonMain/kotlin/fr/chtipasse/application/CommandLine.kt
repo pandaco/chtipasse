@@ -8,6 +8,9 @@ import fr.chtipasse.domain.fold
 sealed interface Command {
     /** [count] null : nombre par défaut, choisi par la présentation (moins de passages à l'oral) */
     data class NextDepartures(val line: String, val stop: String, val direction: String, val count: Int?) : Command
+
+    /** Toutes les lignes à un arrêt ; [destination] vide = pas de destination */
+    data class StopBoard(val stop: String, val destination: String, val count: Int) : Command
     data class BikeStations(val station: String, val mode: BikeMode) : Command
 
     /** [count] null : nombre par défaut, choisi par la présentation */
@@ -24,7 +27,7 @@ sealed interface Command {
 /**
  * Grammaire des commandes chti (sans les options globales `--voix` et `--json`, affaire de la
  * présentation) : `bus <ligne> [arrêt] [-d direction] [-n nombre]`, `tram …`, `metro <1|2> …`,
- * `velo <station> [--prendre|--deposer]`, `autour [bus|tram|metro|velo] <latitude> <longitude> [-n nombre]`, `favoris`,
+ * `arret <arrêt> [vers destination] [-n nombre]`, `velo <station> [--prendre|--deposer]`, `autour [bus|tram|metro|velo] <latitude> <longitude> [-n nombre]`, `favoris`,
  * `update`, `vocal <phrase>`, `<favori>`.
  */
 object CommandLine {
@@ -42,6 +45,7 @@ object CommandLine {
                 "2", "m2", "M2" -> transit("M2", args.drop(1))
                 else -> throw ChtiError.UnknownMetro()
             }
+            "arret", "arrêt" -> board(args)
             "velo", "vélo", "vlille" -> bike(args)
             "autour" -> nearby(args)
             "update" -> Command.Update
@@ -79,6 +83,35 @@ object CommandLine {
             i++
         }
         return Command.NextDepartures(line, stop.joinToString(" "), direction, count?.let(::parseCount))
+    }
+
+    /** Mots de l'arrêt et options, dans n'importe quel ordre ; « vers » seul fait passer la suite dans la destination */
+    private fun board(args: List<String>): Command.StopBoard {
+        val stop = mutableListOf<String>()
+        var destination = ""
+        var count = "2"
+        var afterVers = false
+        var i = 0
+        while (i < args.size) {
+            val arg = args[i]
+            when {
+                arg == "vers" -> afterVers = true
+                arg == "--vers" -> {
+                    destination = args.getOrNull(++i) ?: throw ChtiError.MissingOptionValue(arg, ChtiError.MissingOptionValue.Expected.STOP)
+                }
+                arg.startsWith("--vers=") -> destination = arg.substringAfter('=')
+                arg == "-n" || arg == "--nombre" -> {
+                    count = args.getOrNull(++i) ?: throw ChtiError.MissingOptionValue(arg, ChtiError.MissingOptionValue.Expected.COUNT)
+                }
+                arg.startsWith("--nombre=") -> count = arg.substringAfter('=')
+                afterVers -> destination = if (destination.isEmpty()) arg else "$destination $arg"
+                else -> stop += arg
+            }
+            i++
+        }
+        val parsedCount = parseCount(count)
+        if (stop.isEmpty()) throw ChtiError.MissingBoardStop()
+        return Command.StopBoard(stop.joinToString(" "), destination, parsedCount)
     }
 
     /** Entier ≥ 1 ; comme le shell, « 00 » passe et vaut 0 */

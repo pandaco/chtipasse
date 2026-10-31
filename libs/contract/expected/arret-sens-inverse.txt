@@ -1,0 +1,15 @@
+
+Lomme Hegel  (LOMME HEGEL 59160 LOMME)
+  Aucune ligne directe vers Lomme Hegel : toutes les lignes de l'arrêt
+
+Bus 10
+  → Lille Gare Lille Flandres
+     12:49  dans 3 min     ⏱  temps réel
+     13:11  dans 25 min    ⏱  temps réel
+  → Lille Chu - Centre O. Lambret
+     13:00  dans 15 min    ⏱  temps réel
+     13:23  dans 37 min    ⏱  temps réel
+  → Lomme Lomme Hegel
+     13:08  dans 22 min    ⏱  temps réel
+     13:10  dans 25 min    ⏱  temps réel
+[exit 0]

@@ -4,9 +4,11 @@ import fr.chtipasse.application.BikeStations
 import fr.chtipasse.application.Departures
 import fr.chtipasse.application.FavoritesListing
 import fr.chtipasse.application.Nearby
+import fr.chtipasse.application.StopBoard
 import fr.chtipasse.application.StopList
 import fr.chtipasse.domain.BikeMode
 import fr.chtipasse.domain.BikeStationStatus
+import fr.chtipasse.domain.HeadsignDepartures
 import kotlinx.datetime.TimeZone
 
 /** Sortie terminal, colonnes et emojis (≡ `chti` sans option) */
@@ -14,19 +16,35 @@ internal class TextFormatter(private val zone: TimeZone) {
     fun departures(result: Departures): String = buildString {
         for (stop in result.stops) {
             append("\n${result.line.name} — ${stop.name}  (${stop.description})\n")
-            if (stop.directions.isEmpty()) append("  aucun passage prévu\n")
-            for (direction in stop.directions) {
-                append("  → ${direction.headsign}\n")
-                for (departure in direction.departures) {
-                    val minutes = minutesUntil(departure.time, result.now)
-                    val time = when {
-                        minutes <= 0 -> "à l'approche"
-                        minutes < 60 -> "dans $minutes min"
-                        else -> "dans ${minutes / 60} h ${(minutes % 60).toString().padStart(2, '0')}"
-                    }
-                    val source = if (departure.realtime) "⏱  temps réel" else "🕒 théorique"
-                    append("     ${hhmm(departure.time, zone)}  ${time.padEnd(14)} $source\n")
+            directions(stop.directions, result.now)
+        }
+    }
+
+    fun stopBoard(result: StopBoard): String = buildString {
+        append("\n${result.name}  (${result.description})\n")
+        result.destination?.let {
+            append(if (it.direct) "  Lignes directes vers ${it.name}\n" else "  Aucune ligne directe vers ${it.name} : toutes les lignes de l'arrêt\n")
+        }
+        if (result.lines.isEmpty()) append("  aucune ligne ne dessert cet arrêt\n")
+        for (line in result.lines) {
+            append("\n${line.line.label}\n")
+            directions(line.directions, result.now)
+        }
+    }
+
+    private fun StringBuilder.directions(directions: List<HeadsignDepartures>, now: Long) {
+        if (directions.isEmpty()) append("  aucun passage prévu\n")
+        for (direction in directions) {
+            append("  → ${direction.headsign}\n")
+            for (departure in direction.departures) {
+                val minutes = minutesUntil(departure.time, now)
+                val time = when {
+                    minutes <= 0 -> "à l'approche"
+                    minutes < 60 -> "dans $minutes min"
+                    else -> "dans ${minutes / 60} h ${(minutes % 60).toString().padStart(2, '0')}"
                 }
+                val source = if (departure.realtime) "⏱  temps réel" else "🕒 théorique"
+                append("     ${hhmm(departure.time, zone)}  ${time.padEnd(14)} $source\n")
             }
         }
     }

@@ -1,0 +1,15 @@
+
+Marais  (LOMME MARAIS 59160 LOMME)
+  Aucune ligne directe vers Pont De Bois : toutes les lignes de l'arrêt
+
+Bus 10
+  → Lille Gare Lille Flandres
+     12:53  dans 7 min     ⏱  temps réel
+     13:15  dans 30 min    ⏱  temps réel
+  → Lille Chu - Centre O. Lambret
+     12:56  dans 11 min    ⏱  temps réel
+     13:19  dans 33 min    ⏱  temps réel
+  → Lomme Lomme Hegel
+     13:04  dans 18 min    ⏱  temps réel
+     13:06  dans 21 min    ⏱  temps réel
+[exit 0]

@@ -3,8 +3,10 @@ package fr.chtipasse.presentation
 import fr.chtipasse.application.BikeStations
 import fr.chtipasse.application.Departures
 import fr.chtipasse.application.Nearby
+import fr.chtipasse.application.StopBoard
 import fr.chtipasse.domain.BikeMode
 import fr.chtipasse.domain.BikeStation
+import fr.chtipasse.domain.HeadsignDepartures
 import fr.chtipasse.domain.Line
 import fr.chtipasse.domain.TransportMode
 import kotlinx.datetime.TimeZone
@@ -17,20 +19,28 @@ import kotlinx.datetime.TimeZone
 internal class BriefFormatter(private val zone: TimeZone) {
     fun departures(result: Departures): String = buildString {
         val head = "${result.line.icon} ${result.line.label}"
-        for (stop in result.stops) {
-            if (stop.directions.isEmpty()) append("$head · ${stop.name} : aucun passage prévu\n")
-            for (direction in stop.directions) {
-                val times = direction.departures.joinToString(", ") { departure ->
-                    val minutes = minutesUntil(departure.time, result.now)
-                    when {
-                        minutes <= 0 -> "à l'approche"
-                        minutes < 60 -> "$minutes min"
-                        else -> hhmm(departure.time, zone)
-                    }
+        for (stop in result.stops) directions("$head · ${stop.name}", stop.directions, result.now)
+    }
+
+    fun stopBoard(result: StopBoard): String = buildString {
+        result.destination?.takeIf { !it.direct }?.let { append("Aucune ligne directe vers ${it.name}\n") }
+        if (result.lines.isEmpty()) append("📍 ${result.name} : aucune ligne ne le dessert\n")
+        for (line in result.lines) directions("${line.line.icon} ${line.line.label} · ${result.name}", line.directions, result.now)
+    }
+
+    private fun StringBuilder.directions(head: String, directions: List<HeadsignDepartures>, now: Long) {
+        if (directions.isEmpty()) append("$head : aucun passage prévu\n")
+        for (direction in directions) {
+            val times = direction.departures.joinToString(", ") { departure ->
+                val minutes = minutesUntil(departure.time, now)
+                when {
+                    minutes <= 0 -> "à l'approche"
+                    minutes < 60 -> "$minutes min"
+                    else -> hhmm(departure.time, zone)
                 }
-                val planned = if (direction.departures.none { it.realtime }) " (théorique)" else ""
-                append("$head · ${stop.name} → ${direction.headsign} : $times$planned\n")
             }
+            val planned = if (direction.departures.none { it.realtime }) " (théorique)" else ""
+            append("$head → ${direction.headsign} : $times$planned\n")
         }
     }
 

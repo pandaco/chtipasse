@@ -1,0 +1,11 @@
+
+Clemenceau  (LOOS CLEMENCEAU 59120 LOOS)
+
+Bus 10
+  → Lille Chu - Centre O. Lambret
+     13:08  dans 23 min    ⏱  temps réel
+     13:31  dans 45 min    ⏱  temps réel
+  → Lille Gare Lille Flandres
+     13:11  dans 26 min    ⏱  temps réel
+     13:42  dans 56 min    🕒 théorique
+[exit 0]

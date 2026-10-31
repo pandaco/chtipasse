@@ -29,6 +29,11 @@ class InterpretUtterance(private val favorites: FavoritesStore) {
             favoriteNamed(spokenKey(body.joinToString(" ")))?.let { return listOf(it) }
         }
 
+        // « à l'arrêt marais vers flandres », sans ligne : toutes les lignes de l'arrêt
+        if (body[0] !in LINE_WORDS && body.take(2) != listOf("v", "lille") && "arret" in words.take(words.size - body.size)) {
+            return listOf("arret") + body + (if (direction.isNotEmpty()) listOf("vers") + direction else emptyList())
+        }
+
         var rest = body.drop(1)
         val command: List<String> = when (val head = body[0]) {
             "bus", "ligne", "liane" -> {
@@ -100,6 +105,7 @@ class InterpretUtterance(private val favorites: FavoritesStore) {
             "passage", "passages", "arret", "station", "horaire", "horaires", "je", "veux", "pour",
             "moi", "donne", "dis", "quel", "quels", "c", "un",
         )
+        val LINE_WORDS = setOf("bus", "ligne", "liane", "metro", "metros", "tram", "tramway", "velo", "velos", "vlille")
         val STOP_FILLERS = setOf("a", "au", "l", "arret", "station", "de", "du", "d")
         val DIRECTION_FILLERS = setOf("de", "d", "du", "la", "l")
         val NEAR_WORDS = setOf("proximite", "proche", "proches")

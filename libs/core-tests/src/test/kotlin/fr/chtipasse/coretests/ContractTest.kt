@@ -10,6 +10,7 @@ import fr.chtipasse.application.FindFavorite
 import fr.chtipasse.application.FindNearby
 import fr.chtipasse.application.GetBikeStations
 import fr.chtipasse.application.GetDepartures
+import fr.chtipasse.application.GetStopBoard
 import fr.chtipasse.application.InterpretUtterance
 import fr.chtipasse.application.ListFavorites
 import fr.chtipasse.application.NetworkProfile
@@ -94,6 +95,7 @@ class ContractTest {
         val bikeShare = GbfsFeed { fetch(fixtures.resolve(it).toURI().toString()) }
         val services = ChtiServices(
             departures = GetDepartures(gtfs.timetable, gtfs, GtfsRealtimeFeed { fetch(realtime) }, clock, profile),
+            stopBoard = GetStopBoard(gtfs.timetable, gtfs, GtfsRealtimeFeed { fetch(realtime) }, clock, profile),
             bikeStations = GetBikeStations(bikeShare, clock),
             nearby = FindNearby(gtfs.timetable, gtfs, bikeShare, clock),
             listFavorites = ListFavorites(favorites),

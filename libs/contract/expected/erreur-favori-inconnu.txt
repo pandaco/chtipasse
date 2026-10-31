@@ -4,6 +4,7 @@ Usage :
   chti bus <ligne> [arrêt] [-d direction] [-n nombre]   ex : chti bus 10 gambetta -d flandres -n 5
   chti tram [arrêt] [-d direction] [-n nombre]          ex : chti tram croise laroche -d roubaix
   chti metro <1|2> [arrêt] [-d direction] [-n nombre]   ex : chti metro 1 republique -d chu   (théorique)
+  chti arret <arrêt> [vers destination] [-n nombre]     ex : chti arret gare lille flandres vers gambetta
   chti velo <station> [--prendre|--deposer]             ex : chti velo rihour --prendre
   chti autour [mode] <latitude> <longitude> [-n nombre] ex : chti autour velo 50.6366 3.0630
   chti <favori>                                         ex : chti travail
@@ -16,6 +17,8 @@ Usage :
 Sans arrêt, la liste des arrêts de la ligne est affichée.
 -d / --direction / --vers : ne garde que les courses dont la destination contient ce texte.
   « vers » s'écrit aussi sans tiret : chti tram croise laroche vers roubaix
+Avec arret, vers désigne l'arrêt à atteindre : les lignes directes d'abord, sinon toutes les lignes
+  de l'arrêt ; 2 passages par direction par défaut.
 -n / --nombre : nombre de passages affichés par direction (3 par défaut) ; avec autour, nombre
   d'arrêts et de stations V'Lille.
 --prendre / --deposer : n'affiche que les vélos disponibles / que les places libres.

@@ -55,6 +55,14 @@ class LineSchedule(
         return trips.filter { it.headsign in closest }
     }
 
+    /** Courses qui desservent l'un des quais [to] après l'un des quais [from] */
+    fun tripsBetween(from: Set<String>, to: Set<String>): List<Trip> = trips.filter { trip ->
+        val times = stopTimes[trip.id].orEmpty()
+        val first = times.filter { it.stopId in from }.minOfOrNull { it.sequence }
+        val last = times.filter { it.stopId in to }.maxOfOrNull { it.sequence }
+        first != null && last != null && first < last
+    }
+
     /** Quais desservis par [of], chacun une fois, dans l'ordre où les courses les rencontrent */
     private fun servedStops(of: List<Trip>): Set<String> {
         val served = LinkedHashSet<String>()

@@ -1,0 +1,7 @@
+{
+  "type": "error",
+  "code": "unknown_stop",
+  "message": "aucun arrêt ne correspond à « zzz »",
+  "details": {}
+}
+[exit 1]

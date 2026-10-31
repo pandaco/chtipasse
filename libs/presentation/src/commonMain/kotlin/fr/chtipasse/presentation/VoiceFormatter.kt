@@ -3,7 +3,9 @@ package fr.chtipasse.presentation
 import fr.chtipasse.application.BikeStations
 import fr.chtipasse.application.Departures
 import fr.chtipasse.application.Nearby
+import fr.chtipasse.application.StopBoard
 import fr.chtipasse.domain.BikeMode
+import fr.chtipasse.domain.HeadsignDepartures
 import fr.chtipasse.domain.localDateTime
 import kotlinx.datetime.TimeZone
 
@@ -11,24 +13,33 @@ import kotlinx.datetime.TimeZone
 internal class VoiceFormatter(private val zone: TimeZone) {
     fun departures(result: Departures): String = buildString {
         for (stop in result.stops) {
-            val head = "${result.line.label}, arrêt ${stop.name}"
-            if (stop.directions.isEmpty()) append("$head : aucun passage prévu.\n")
-            for (direction in stop.directions) {
-                val allPlanned = direction.departures.none { it.realtime }
-                val parts = direction.departures.map { departure ->
-                    val minutes = minutesUntil(departure.time, result.now)
-                    val time = when {
-                        minutes <= 0 -> "à l'approche"
-                        minutes < 60 -> "dans $minutes minute${if (minutes > 1) "s" else ""}"
-                        else -> localDateTime(departure.time, zone).let {
-                            if (it.minute == 0) "à ${it.hour} h" else "à ${it.hour} h ${it.minute.toString().padStart(2, '0')}"
-                        }
+            directions("${result.line.label}, arrêt ${stop.name}", stop.directions, result.now)
+        }
+    }
+
+    fun stopBoard(result: StopBoard): String = buildString {
+        result.destination?.takeIf { !it.direct }?.let { append("Aucune ligne directe vers ${it.name}.\n") }
+        if (result.lines.isEmpty()) append("Arrêt ${result.name} : aucune ligne ne le dessert.\n")
+        for (line in result.lines) directions("${line.line.label}, arrêt ${result.name}", line.directions, result.now)
+    }
+
+    private fun StringBuilder.directions(head: String, directions: List<HeadsignDepartures>, now: Long) {
+        if (directions.isEmpty()) append("$head : aucun passage prévu.\n")
+        for (direction in directions) {
+            val allPlanned = direction.departures.none { it.realtime }
+            val parts = direction.departures.map { departure ->
+                val minutes = minutesUntil(departure.time, now)
+                val time = when {
+                    minutes <= 0 -> "à l'approche"
+                    minutes < 60 -> "dans $minutes minute${if (minutes > 1) "s" else ""}"
+                    else -> localDateTime(departure.time, zone).let {
+                        if (it.minute == 0) "à ${it.hour} h" else "à ${it.hour} h ${it.minute.toString().padStart(2, '0')}"
                     }
-                    if (!departure.realtime && !allPlanned) "$time (prévu)" else time
                 }
-                val tail = if (allPlanned) " Horaires théoriques." else ""
-                append("$head, vers ${direction.headsign} : ${parts.joinToString(", puis ")}.$tail\n")
+                if (!departure.realtime && !allPlanned) "$time (prévu)" else time
             }
+            val tail = if (allPlanned) " Horaires théoriques." else ""
+            append("$head, vers ${direction.headsign} : ${parts.joinToString(", puis ")}.$tail\n")
         }
     }
 

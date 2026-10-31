@@ -11,6 +11,7 @@ internal val USAGE = """
     |  chti bus <ligne> [arrêt] [-d direction] [-n nombre]   ex : chti bus 10 gambetta -d flandres -n 5
     |  chti tram [arrêt] [-d direction] [-n nombre]          ex : chti tram croise laroche -d roubaix
     |  chti metro <1|2> [arrêt] [-d direction] [-n nombre]   ex : chti metro 1 republique -d chu   (théorique)
+    |  chti arret <arrêt> [vers destination] [-n nombre]     ex : chti arret gare lille flandres vers gambetta
     |  chti velo <station> [--prendre|--deposer]             ex : chti velo rihour --prendre
     |  chti autour [mode] <latitude> <longitude> [-n nombre] ex : chti autour velo 50.6366 3.0630
     |  chti <favori>                                         ex : chti travail
@@ -23,6 +24,8 @@ internal val USAGE = """
     |Sans arrêt, la liste des arrêts de la ligne est affichée.
     |-d / --direction / --vers : ne garde que les courses dont la destination contient ce texte.
     |  « vers » s'écrit aussi sans tiret : chti tram croise laroche vers roubaix
+    |Avec arret, vers désigne l'arrêt à atteindre : les lignes directes d'abord, sinon toutes les lignes
+    |  de l'arrêt ; 2 passages par direction par défaut.
     |-n / --nombre : nombre de passages affichés par direction (3 par défaut) ; avec autour, nombre
     |  d'arrêts et de stations V'Lille.
     |--prendre / --deposer : n'affiche que les vélos disponibles / que les places libres.
@@ -66,6 +69,14 @@ internal fun ChtiError.message(): ErrorMessage = when (this) {
         hintKey = "suggestions",
     )
     is ChtiError.MissingStop -> ErrorMessage("Précise un arrêt, par exemple : $example.")
+    is ChtiError.MissingBoardStop -> ErrorMessage("précise un arrêt, ex : chti arret gambetta")
+    is ChtiError.UnknownNetworkStop -> ErrorMessage("aucun arrêt ne correspond à « $query »")
+    is ChtiError.AmbiguousNetworkStop -> ErrorMessage(
+        "plusieurs arrêts correspondent à « $query »",
+        "arrêts possibles",
+        suggestions,
+        hintKey = "suggestions",
+    )
     is ChtiError.MissingStation -> ErrorMessage("précise un nom de station, ex : chti velo rihour")
     is ChtiError.BikeServiceUnreachable -> ErrorMessage("V'Lille injoignable")
     is ChtiError.UnknownStation -> ErrorMessage("Aucune station V'Lille ne correspond à « $query ».")
@@ -77,6 +88,7 @@ internal fun ChtiError.message(): ErrorMessage = when (this) {
     is ChtiError.UnknownMetro -> ErrorMessage("ligne de métro : 1 ou 2")
     is ChtiError.MissingOptionValue -> when (expected) {
         Expected.DIRECTION -> ErrorMessage("option $option : précise une direction, ex : $option flandres")
+        Expected.STOP -> ErrorMessage("option $option : précise un arrêt, ex : $option flandres")
         Expected.COUNT -> ErrorMessage("option $option : précise un nombre, ex : $option 5")
     }
     is ChtiError.InvalidCount -> ErrorMessage("nombre de passages invalide : « $value » (entier ≥ 1 attendu)")

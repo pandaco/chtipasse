@@ -5,6 +5,7 @@
   "description": "Document unique écrit sur stdout par `chti --json <commande>`. Le champ `type` indique sa forme. Code retour 0 en cas de succès, 1 si la réponse (ou un résultat de favori) est une erreur.",
   "oneOf": [
     { "$ref": "#/$defs/departures" },
+    { "$ref": "#/$defs/stop_departures" },
     { "$ref": "#/$defs/stops" },
     { "$ref": "#/$defs/bike_stations" },
     { "$ref": "#/$defs/nearby" },
@@ -65,6 +66,89 @@
                           "time": { "type": "string", "format": "date-time" },
                           "minutes": { "type": "integer", "minimum": 0, "description": "Minutes avant le passage (0 = à l'approche)" },
                           "realtime": { "type": "boolean", "description": "true : temps réel ; false : horaire théorique" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["code", "message"],
+            "additionalProperties": false,
+            "properties": {
+              "code": { "enum": ["realtime_unavailable", "gtfs_stale"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "stop_departures": {
+      "type": "object",
+      "description": "Prochains passages de toutes les lignes retenues à un arrêt, la ligne au passage le plus proche d'abord (sans passage : à la fin).",
+      "required": ["type", "now", "stop", "destination", "lines", "warnings"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "stop_departures" },
+        "now": { "type": "string", "format": "date-time", "description": "Heure de référence du calcul, heure de Paris avec décalage" },
+        "stop": {
+          "type": "object",
+          "required": ["id", "name", "description"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string", "description": "Zone d'arrêt GTFS (parent_station, sinon stop_id)" },
+            "name": { "type": "string" },
+            "description": { "type": "string", "description": "Nom long et commune" }
+          }
+        },
+        "destination": {
+          "description": "Arrêt visé par le voyageur, null s'il n'en a pas donné.",
+          "anyOf": [
+            {
+              "type": "object",
+              "required": ["name", "direct"],
+              "additionalProperties": false,
+              "properties": {
+                "name": { "type": "string" },
+                "direct": { "type": "boolean", "description": "true : seulement les courses qui y mènent sans correspondance ; false : aucune, toutes les lignes de l'arrêt" }
+              }
+            },
+            { "type": "null" }
+          ]
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["line", "directions"],
+            "additionalProperties": false,
+            "properties": {
+              "line": { "$ref": "#/$defs/line" },
+              "directions": {
+                "type": "array",
+                "description": "Une entrée par direction, de la plus proche à la plus lointaine ; vide si aucun passage prévu.",
+                "items": {
+                  "type": "object",
+                  "required": ["headsign", "departures"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "headsign": { "type": "string", "description": "Direction affichée" },
+                    "departures": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["time", "minutes", "realtime"],
+                        "additionalProperties": false,
+                        "properties": {
+                          "time": { "type": "string", "format": "date-time" },
+                          "minutes": { "type": "integer", "minimum": 0 },
+                          "realtime": { "type": "boolean" }
                         }
                       }
                     }
@@ -235,6 +319,7 @@
           "items": {
             "oneOf": [
               { "$ref": "#/$defs/departures" },
+              { "$ref": "#/$defs/stop_departures" },
               { "$ref": "#/$defs/stops" },
               { "$ref": "#/$defs/bike_stations" },
               { "$ref": "#/$defs/error" }

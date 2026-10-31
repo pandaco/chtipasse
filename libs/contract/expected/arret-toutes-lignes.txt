@@ -1,0 +1,33 @@
+
+Gare Lille Flandres  (GARE LILLE FLANDRES 59000 LILLE)
+
+Tram
+  → Lille Gare Lille Flandres
+     12:46  à l'approche   ⏱  temps réel
+     12:47  dans 1 min     ⏱  temps réel
+  → Roubaix Eurotéléport
+     13:36  dans 50 min    🕒 théorique
+     13:36  dans 50 min    🕒 théorique
+  → Tourcoing Tourcoing Centre
+     13:42  dans 56 min    🕒 théorique
+     13:42  dans 56 min    🕒 théorique
+
+Métro 1
+  → Villeneuve D Ascq 4 Cantons Stade P. Mauroy
+     12:46  à l'approche   🕒 théorique
+     12:49  dans 4 min     🕒 théorique
+  → Lille Chu - Eurasanté
+     12:47  dans 2 min     🕒 théorique
+     12:50  dans 5 min     🕒 théorique
+
+Bus 10
+  → Lille Gare Lille Flandres
+     12:52  dans 6 min     🕒 théorique
+     13:05  dans 19 min    🕒 théorique
+  → Lomme Lomme Hegel
+     12:52  dans 6 min     ⏱  temps réel
+     13:21  dans 35 min    🕒 théorique
+  → Lille Chu - Centre O. Lambret
+     13:35  dans 49 min    🕒 théorique
+     14:01  dans 1 h 15    🕒 théorique
+[exit 0]

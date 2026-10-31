@@ -1,0 +1,2 @@
+chti : option --vers : précise un arrêt, ex : --vers flandres
+[exit 1]
