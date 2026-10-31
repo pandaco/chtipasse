@@ -36,6 +36,7 @@ object AnswerCards {
 
     private fun cards(doc: JSONObject): List<AnswerCard>? = when (doc.getString("type")) {
         "departures" -> departures(doc)
+        "stop_departures" -> stopBoard(doc)
         "bike_stations" -> doc.getJSONArray("stations").objects().map {
             AnswerCard(it.getString("name"), value = bikeState(it, doc.getString("mode")), place = station(it))
         }
@@ -47,33 +48,42 @@ object AnswerCards {
 
     private fun departures(doc: JSONObject): List<AnswerCard> {
         val line = doc.getJSONObject("line")
+        return doc.getJSONArray("stops").objects().flatMap { stop -> lineCards(line, stop, stop.getJSONArray("directions")) }
+    }
+
+    private fun stopBoard(doc: JSONObject): List<AnswerCard> {
+        val stop = doc.getJSONObject("stop")
+        val destination = doc.optJSONObject("destination")
+        val notice = destination?.takeIf { !it.getBoolean("direct") }?.let {
+            AnswerCard("Aucune ligne directe vers ${it.getString("name")}")
+        }
+        return listOfNotNull(notice) + doc.getJSONArray("lines").objects().flatMap {
+            lineCards(it.getJSONObject("line"), stop, it.getJSONArray("directions"))
+        }
+    }
+
+    /** Une carte par direction de la ligne à l'arrêt, ou une seule s'il n'y a aucun passage */
+    private fun lineCards(line: JSONObject, stop: JSONObject, directions: JSONArray): List<AnswerCard> {
         val icon = when (line.getString("mode")) {
             "tram" -> "🚊"
             "metro" -> "🚇"
             else -> "🚌"
         }
-        val kind = kindOf(listOf(line.getString("mode")))
-        return doc.getJSONArray("stops").objects().flatMap { stop ->
-            val title = "$icon ${line.getString("label")} · ${stop.getString("name")}"
-            val place = Place(stop.getString("id"), stop.getString("name"), kind)
-            val directions = stop.getJSONArray("directions").objects()
-            if (directions.isEmpty()) {
-                listOf(AnswerCard(title, value = "aucun passage prévu", place = place))
-            } else {
-                directions.map { direction ->
-                    val badges = direction.getJSONArray("departures").objects().map { departure ->
-                        val minutes = departure.getInt("minutes")
-                        val text = when {
-                            minutes <= 0 -> "à l'approche"
-                            minutes < 60 -> "$minutes min"
-                            // « 2026-10-10T13:56:00+02:00 » : heure locale
-                            else -> departure.getString("time").substring(11, 16)
-                        }
-                        Badge(text, departure.getBoolean("realtime"))
-                    }
-                    AnswerCard(title, subtitle = "→ ${direction.getString("headsign")}", badges = badges, place = place)
+        val title = "$icon ${line.getString("label")} · ${stop.getString("name")}"
+        val place = Place(stop.getString("id"), stop.getString("name"), kindOf(listOf(line.getString("mode"))))
+        if (directions.length() == 0) return listOf(AnswerCard(title, value = "aucun passage prévu", place = place))
+        return directions.objects().map { direction ->
+            val badges = direction.getJSONArray("departures").objects().map { departure ->
+                val minutes = departure.getInt("minutes")
+                val text = when {
+                    minutes <= 0 -> "à l'approche"
+                    minutes < 60 -> "$minutes min"
+                    // « 2026-10-10T13:56:00+02:00 » : heure locale
+                    else -> departure.getString("time").substring(11, 16)
                 }
+                Badge(text, departure.getBoolean("realtime"))
             }
+            AnswerCard(title, subtitle = "→ ${direction.getString("headsign")}", badges = badges, place = place)
         }
     }
 
