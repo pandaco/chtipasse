@@ -11,7 +11,7 @@ import tram from '../../../libs/contract/expected/json-tram-temps-reel.txt?raw'
 import veloHorsService from '../../../libs/contract/expected/json-velo-hors-service.txt?raw'
 import veloPlusieurs from '../../../libs/contract/expected/json-velo-plusieurs.txt?raw'
 import veloPrendre from '../../../libs/contract/expected/json-velo-prendre.txt?raw'
-import { parseResponse, type NearbyResponse, type StopDeparturesResponse } from './core/responses.ts'
+import { parseResponse, type BikeStationsResponse, type NearbyResponse, type StopDeparturesResponse } from './core/responses.ts'
 import { BODY_LINES, clip, departureTime, formatAnswer, formatNearby, recapLines, recapPages } from './format.ts'
 import { strings } from './i18n.ts'
 
@@ -69,10 +69,10 @@ describe('formatAnswer', () => {
     }
   })
 
-  it('shows the bikes and docks of one V-Lille station, bikes first when taking one', () => {
+  it('shows only the bikes of a station when the search takes one', () => {
     const a = formatAnswer(answer(veloPrendre), fr)
     expect(a).toMatchObject({ pictogram: 'bike', title: "V'Lille · Rihour" })
-    expect(a.body.split('\n')).toEqual([expect.stringMatching(/^\d+ vélos?$/), expect.stringMatching(/^\d+ places?$/)])
+    expect(a.body).toMatch(/^\d+ vélos?$/)
     expect(a.note).toMatch(/^il y a \d+ min$/)
   })
 
@@ -146,9 +146,17 @@ describe('favorite recap', () => {
 
   it('gives one line a V-Lille station, and a short line for an error', () => {
     expect(recapLines(answer(veloPrendre), 'velo rihour --prendre', fr)).toEqual([
-      expect.stringMatching(/^V'Lille Rihour {3}\d+ vélos? · \d+ places?$/),
+      expect.stringMatching(/^V'Lille Rihour {3}\d+ vélos?$/),
     ])
     expect(recapLines(answer(erreurArret), 'bus 10 zzz', en)).toEqual(['bus 10 zzz   Unknown stop'])
+  })
+
+  it('gives the bikes to take one, the docks to leave one, both bikes first otherwise', () => {
+    const take = answer(veloPrendre) as BikeStationsResponse
+    const line = (mode: BikeStationsResponse['mode']) => recapLines({ ...take, mode }, 'velo rihour', fr)[0]
+    expect(line('take')).toMatch(/^V'Lille Rihour {3}\d+ vélos?$/)
+    expect(line('return')).toMatch(/^V'Lille Rihour {3}\d+ places?$/)
+    expect(line('all')).toMatch(/^V'Lille Rihour {3}\d+ vélos? · \d+ places?$/)
   })
 
   it('fills pages of the body height without cutting a search in two', () => {

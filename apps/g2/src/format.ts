@@ -1,6 +1,7 @@
 // Turns a core answer into short glasses text: no emoji (the glasses font has none), a few
 // lines that fit 576 × 288 at the fixed 27 px line height, the time left before the clock time.
 import type {
+  BikeMode,
   BikeStation,
   BikeStationsResponse,
   ChtiResponse,
@@ -100,16 +101,20 @@ function stops(r: StopsResponse): Answer {
   return { pictogram: r.line.mode, title: r.line.label, subtitle: '', body: fit(lines), note: '' }
 }
 
-/** "3 bikes · 29 docks", the one asked for first */
-function availability(s: BikeStation, mode: BikeStationsResponse['mode'], t: Strings): string {
+/**
+ * What the search asked for: the bikes to take one, the docks to leave one, both otherwise,
+ * bikes first ("3 bikes · 29 docks")
+ */
+function availability(s: BikeStation, mode: BikeMode, t: Strings): string {
   if (s.status === 'out_of_service') return t.outOfService
   if (s.bikes === null || s.docks === null) return t.unknownStatus
-  const pair = [t.bikes(s.bikes), t.docks(s.docks)]
-  return (mode === 'return' ? pair.toReversed() : pair).join(' · ')
+  if (mode === 'take') return t.bikes(s.bikes)
+  if (mode === 'return') return t.docks(s.docks)
+  return `${t.bikes(s.bikes)} · ${t.docks(s.docks)}`
 }
 
-/** Bikes and docks, one per line, the one asked for first */
-function counts(s: BikeStation, mode: BikeStationsResponse['mode'], t: Strings): string {
+/** Bikes and docks, one per line */
+function counts(s: BikeStation, mode: BikeMode, t: Strings): string {
   return availability(s, mode, t).split(' · ').join('\n')
 }
 
