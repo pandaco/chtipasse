@@ -77,6 +77,12 @@ class SuggestQueryTest {
     }
 
     @Test
+    fun limitBoundsTheProposals() {
+        assertEquals(listOf("bus 10 "), suggest.execute("bus ", limit = 1).items.map { it.text })
+        assertEquals(4, suggest.execute("bus 10 ", limit = 50).items.size)
+    }
+
+    @Test
     fun tramGoesStraightToStops() {
         assertEquals(listOf("tram Gambetta "), texts("tram gamb"))
     }

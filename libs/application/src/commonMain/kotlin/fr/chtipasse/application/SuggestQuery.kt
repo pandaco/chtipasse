@@ -26,13 +26,16 @@ class SuggestQuery(
     private var stations: List<BikeStation>? = null
     private var stationsAt = 0L
     private var withNearby = true
+    private var limit = MAX
 
     /**
      * Étape et propositions pour [input] ; sans [nearby], pas de « à proximité » (une question de
-     * favori : la position n'est connue qu'au moment de la poser)
+     * favori : la position n'est connue qu'au moment de la poser). [limit] borne les lignes, arrêts
+     * et stations proposés : sans clavier, comme sur les lunettes, il faut pouvoir tous les parcourir.
      */
-    fun execute(input: String, nearby: Boolean = true): QuerySuggestions {
+    fun execute(input: String, nearby: Boolean = true, limit: Int = MAX): QuerySuggestions {
         this.withNearby = nearby
+        this.limit = limit
         val words = input.trim().split(' ').filter { it.isNotEmpty() }
         val trailing = input.isEmpty() || input.endsWith(" ")
         // Mot en cours de frappe, et mots déjà écrits
@@ -62,7 +65,7 @@ class SuggestQuery(
             val needle = partial.uppercase()
             val lines = timetable.lines().filter { it.mode == TransportMode.BUS && it.name.uppercase().startsWith(needle) }
                 .sortedWith(compareBy({ it.name.length }, { it.name }))
-            val items = nearby("bus", partial) + lines.take(MAX).map { Suggestion("Bus ${it.name}", "${done[0]} ${it.name} ") }
+            val items = nearby("bus", partial) + lines.take(limit).map { Suggestion("Bus ${it.name}", "${done[0]} ${it.name} ") }
             return QuerySuggestions("Quelle ligne ?", items)
         }
         val line = timetable.lines().firstOrNull { it.mode == TransportMode.BUS && it.name.equals(done[1], ignoreCase = true) }
@@ -107,7 +110,7 @@ class SuggestQuery(
             return QuerySuggestions("Direction ? (facultatif)", directions)
         }
         val matching = stops.filter { fold(it).startsWith(needle) } + stops.filter { needle in fold(it) && !fold(it).startsWith(needle) }
-        return QuerySuggestions("Quel arrêt ?", matching.take(MAX).map { Suggestion(it, "$start$it ") })
+        return QuerySuggestions("Quel arrêt ?", matching.take(limit).map { Suggestion(it, "$start$it ") })
     }
 
     /** Après « vélo » : la station, puis « pour prendre / déposer » */
@@ -125,7 +128,7 @@ class SuggestQuery(
             )
         }
         val matching = names.filter { fold(it).startsWith(needle) } + names.filter { needle in fold(it) && !fold(it).startsWith(needle) }
-        val items = nearby("vélo", partial).takeIf { done.size == 1 }.orEmpty() + matching.take(MAX).map { Suggestion(it, "$start$it ") }
+        val items = nearby("vélo", partial).takeIf { done.size == 1 }.orEmpty() + matching.take(limit).map { Suggestion(it, "$start$it ") }
         return QuerySuggestions("Quelle station ?", items)
     }
 
