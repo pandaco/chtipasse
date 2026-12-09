@@ -13,7 +13,8 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "paths": {
-      "@chtipasse/core": ["../../build/js/packages/chtipasse-web/kotlin/chtipasse-web.d.mts"]
+      "@chtipasse/core": ["../../build/js/packages/chtipasse-web/kotlin/chtipasse-web.d.mts"],
+      "@js-joda/core": ["../../build/js/node_modules/@js-joda/core"]
     }
   },
   "include": ["src", "vite.config.ts"]
