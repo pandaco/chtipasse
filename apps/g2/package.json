@@ -1,0 +1,17 @@
+{
+  "name": "@chtipasse/g2",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Chtipasse for Even Realities G2 glasses: next departures and V'Lille bikes in Lille",
+  "type": "module",
+  "dependencies": {
+    "@evenrealities/even_hub_sdk": "0.0.16"
+  },
+  "devDependencies": {
+    "@evenrealities/evenhub-cli": "0.2.0",
+    "@evenrealities/evenhub-simulator": "0.9.5",
+    "typescript": "7.0.2",
+    "vite": "8.3.8"
+  }
+}

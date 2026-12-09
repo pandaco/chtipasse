@@ -1,0 +1,44 @@
+import type { ChtiResult, CoreRequest, CoreResponse } from './protocol.ts'
+
+export interface Timed<T> {
+  value: T
+  elapsedMs: number
+}
+
+type Pending = (response: CoreResponse) => void
+
+/** Page-side handle on the core worker: one request at a time, answered in order */
+export class CoreClient {
+  private readonly worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  private readonly pending = new Map<number, Pending>()
+  private nextId = 1
+
+  constructor() {
+    this.worker.onmessage = (event: MessageEvent<CoreResponse>) => {
+      const resolve = this.pending.get(event.data.id)
+      this.pending.delete(event.data.id)
+      resolve?.(event.data)
+    }
+  }
+
+  /** Downloads and indexes the timetable unless it is already in memory */
+  async prepare(): Promise<Timed<void>> {
+    const response = await this.send({ id: this.nextId++, kind: 'prepare' })
+    return { value: undefined, elapsedMs: response.elapsedMs }
+  }
+
+  /** Runs a chti command, such as ['--json', 'bus', '10', 'marais'] */
+  async run(args: string[]): Promise<Timed<ChtiResult>> {
+    const response = await this.send({ id: this.nextId++, kind: 'run', args })
+    return { value: response.result!, elapsedMs: response.elapsedMs }
+  }
+
+  private send(request: CoreRequest): Promise<CoreResponse & { ok: true }> {
+    return new Promise((resolve, reject) => {
+      this.pending.set(request.id, (response) =>
+        response.ok ? resolve(response) : reject(new Error(response.error)),
+      )
+      this.worker.postMessage(request)
+    })
+  }
+}

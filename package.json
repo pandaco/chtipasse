@@ -13,7 +13,8 @@
     "nx": "23.2.1"
   },
   "workspaces": [
-    "apps/mcp"
+    "apps/mcp",
+    "apps/g2"
   ],
   "nx": {
     "includedScripts": [],

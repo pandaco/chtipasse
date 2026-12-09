@@ -1,0 +1,16 @@
+{
+  "package_id": "net.pandaco.chtipasse",
+  "edition": "202601",
+  "name": "Chtipasse",
+  "version": "0.1.0",
+  "min_sdk_version": "0.0.16",
+  "entrypoint": "index.html",
+  "permissions": [
+    {
+      "name": "network",
+      "desc": "Downloads Lille's public transport timetables, real-time departures and V'Lille bike availability (official open data).",
+      "whitelist": ["https://media.ilevia.fr", "https://proxy.transport.data.gouv.fr"]
+    }
+  ],
+  "supported_languages": ["en", "fr"]
+}
