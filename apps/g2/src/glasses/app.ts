@@ -1,9 +1,12 @@
 // Glasses navigation: home list → answer (refreshed every 30 s) → back with a double tap.
-// Swipes move the home selection, or go to the next search of a favorite.
+// An answer shows a favorite's searches, or a search browsed step by step in a list;
+// swipes move the home selection, or go to the next search of a favorite.
 import {
   CreateStartUpPageContainer,
   ImageContainerProperty,
   ImageRawDataUpdate,
+  ListContainerProperty,
+  ListItemContainerProperty,
   OsEventTypeList,
   RebuildPageContainer,
   TextContainerProperty,
@@ -12,6 +15,7 @@ import {
   type EvenHubEvent,
 } from '@evenrealities/even_hub_sdk'
 import type { CoreClient } from '../core/client.ts'
+import type { Suggestions } from '../core/protocol.ts'
 import { parseResponse } from '../core/responses.ts'
 import { commandArgs, type Favorite } from '../favorites.ts'
 import { formatAnswer, type Answer } from '../format.ts'
@@ -25,28 +29,53 @@ import {
   homeItems,
   homePage,
   messagePage,
+  searchPage,
   type Page,
 } from './pages.ts'
 import { pictogramPng } from './pictograms.ts'
+import { endsQuestion, searchEntries, stepTitle, type SearchEntry } from './search.ts'
 
 export const REFRESH_MS = 30_000
 
 /** What survives the phone going to the background */
 export interface Navigation {
-  view: 'home' | 'answer' | 'message'
+  view: 'home' | 'answer' | 'message' | 'search'
   selected: number
+  /** What the answer shows: a favorite's searches, or the browsed search */
+  source: 'favorite' | 'search'
   favorite: number
-  search: number
+  /** The search of the favorite being shown */
+  position: number
+  /** The search browsed on the glasses: what is chosen so far, the steps before, the list page */
+  query: string
+  queryBefore: string[]
+  queryPage: number
+  /** The browsed search's command, once run */
+  command: string
 }
 
 export class GlassesApp {
-  private nav: Navigation = { view: 'home', selected: 0, favorite: 0, search: 0 }
+  private nav: Navigation = {
+    view: 'home',
+    selected: 0,
+    source: 'favorite',
+    favorite: 0,
+    position: 0,
+    query: '',
+    queryBefore: [],
+    queryPage: 0,
+    command: '',
+  }
   private started = false
   /** Bumped on every page change, so late answers and images of a left page are dropped */
   private generation = 0
   private shownAnswer: Answer | null = null
   private refreshTimer: ReturnType<typeof setInterval> | undefined
   private imageQueue: Promise<unknown> = Promise.resolve()
+  /** The list shown while browsing a search, to know what a tap on an item does */
+  private searchList: SearchEntry[] = []
+  /** Once the timetable is there, search steps follow each other without a loading page between */
+  private timetableReady = false
 
   constructor(
     private readonly bridge: EvenAppBridge,
@@ -54,36 +83,56 @@ export class GlassesApp {
     private readonly timetable: Promise<unknown>,
     private readonly favorites: () => Favorite[],
     private readonly t: Strings,
-  ) {}
+  ) {
+    timetable.then(
+      () => (this.timetableReady = true),
+      () => undefined,
+    )
+  }
 
   get navigation(): Navigation {
-    return { ...this.nav }
+    return { ...this.nav, queryBefore: [...this.nav.queryBefore] }
   }
 
   /** Shows the saved place, or home; gestures are listened to from here */
   async start(restored?: Partial<Navigation>): Promise<void> {
     this.nav = { ...this.nav, ...restored }
     this.bridge.onEvenHubEvent((event) => void this.onEvent(event))
-    if (this.nav.view === 'answer' && this.favorites()[this.nav.favorite]) await this.openAnswer()
+    if (this.nav.view === 'answer' && this.currentCommand() !== null) await this.openAnswer()
+    else if (this.nav.view === 'search') await this.showSearch()
     else await this.showHome()
   }
 
   /** Favorites edited on the phone: the home shows them, an answer whose favorite is gone goes home */
   async favoritesChanged(): Promise<void> {
     if (this.nav.view === 'home') await this.showHome()
-    else if (this.nav.view === 'answer' && !this.favorites()[this.nav.favorite]) await this.showHome()
+    else if (this.nav.view === 'answer' && this.nav.source === 'favorite' && !this.currentFavorite()) await this.showHome()
   }
 
   // Pages ----------------------------------------------------------------------------------
 
   private async show(page: Page): Promise<number> {
     const generation = ++this.generation
+    const lists = page.lists ?? []
     const layout = {
-      containerTotalNum: page.texts.length + page.images.length,
+      containerTotalNum: page.texts.length + page.images.length + lists.length,
       // Each container needs its own stacking order: the event layer stays at the back
       textObject: page.texts.map((text, z) => new TextContainerProperty({ ...text, zOrderIndex: z })),
       imageObject: page.images.map(
         (i, z) => new ImageContainerProperty({ ...i.container, zOrderIndex: page.texts.length + z }),
+      ),
+      listObject: lists.map(
+        ({ items, ...list }, z) =>
+          new ListContainerProperty({
+            ...list,
+            zOrderIndex: page.texts.length + page.images.length + z,
+            itemContainer: new ListItemContainerProperty({
+              itemCount: items.length,
+              itemWidth: 0,
+              isItemSelectBorderEn: 1,
+              itemName: items,
+            }),
+          }),
       ),
     }
     if (this.started) await this.bridge.rebuildPageContainer(new RebuildPageContainer(layout))
@@ -134,13 +183,94 @@ export class GlassesApp {
   private async openSelection(): Promise<void> {
     const item = homeItems(this.favorites())[this.nav.selected]
     if (item?.kind === 'favorite') {
+      this.nav.source = 'favorite'
       this.nav.favorite = item.index
-      this.nav.search = 0
+      this.nav.position = 0
       await this.openAnswer()
-    } else if (item) {
+    } else if (item?.kind === 'nearby') {
       this.nav.view = 'message'
-      await this.show(messagePage(item.kind === 'nearby' ? this.t.nearby : this.t.search, this.t.comingSoon))
+      await this.show(messagePage(this.t.nearby, this.t.comingSoon))
+    } else if (item?.kind === 'search') {
+      this.nav.query = ''
+      this.nav.queryBefore = []
+      this.nav.queryPage = 0
+      await this.showSearch()
     }
+  }
+
+  // Search ---------------------------------------------------------------------------------
+
+  /** The list for the search chosen so far; the timetable must be there to propose anything */
+  private async showSearch(): Promise<void> {
+    this.stopRefresh()
+    this.nav.view = 'search'
+    const generation = this.timetableReady
+      ? ++this.generation
+      : await this.show(messagePage(this.t.search, this.t.loadingTimetable))
+    let suggestions: Suggestions
+    let runnable: boolean
+    try {
+      await this.timetable
+      suggestions = await this.core.browse(this.nav.query)
+      runnable = (await this.searchCommand(this.nav.query)) !== null
+    } catch (error) {
+      if (generation === this.generation) await this.show(messagePage(this.t.loadingFailed, String(error)))
+      return
+    }
+    if (generation !== this.generation || this.nav.view !== 'search') return
+    this.searchList = searchEntries(suggestions, runnable, this.nav.queryPage, this.t)
+    await this.show(searchPage(stepTitle(suggestions.step, this.t), this.searchList))
+  }
+
+  /** The command for what is chosen so far, or null while the question is incomplete */
+  private async searchCommand(query: string): Promise<string | null> {
+    if (!query.trim()) return null
+    const result = await this.core.favoriteCommand(query)
+    return 'command' in result ? result.command : null
+  }
+
+  private async chooseSearchEntry(index: number): Promise<void> {
+    const entry = this.searchList[index]
+    if (!entry) return
+    switch (entry.action.kind) {
+      case 'run':
+        await this.runSearch()
+        return
+      case 'page':
+        this.nav.queryPage = entry.action.page
+        return this.showSearch()
+      case 'back':
+        return this.searchBack()
+      case 'choose': {
+        const text = entry.action.text
+        // A choice that ends the question runs at once; back from its answer, this list again
+        if (endsQuestion(text) && (await this.runSearch(text))) return
+        this.nav.queryBefore.push(this.nav.query)
+        this.nav.query = text
+        this.nav.queryPage = 0
+        return this.showSearch()
+      }
+    }
+  }
+
+  /** One step back in the search, or home from its first step */
+  private async searchBack(): Promise<void> {
+    const before = this.nav.queryBefore.pop()
+    if (before === undefined) return this.showHome()
+    this.nav.query = before
+    this.nav.queryPage = 0
+    await this.showSearch()
+  }
+
+  /** Shows the answer to [query]; false when it is not a whole question yet */
+  private async runSearch(query = this.nav.query): Promise<boolean> {
+    const command = await this.searchCommand(query)
+    if (command === null) return false
+    this.nav.source = 'search'
+    this.nav.command = command
+    this.nav.position = 0
+    await this.openAnswer()
+    return true
   }
 
   // Answer ---------------------------------------------------------------------------------
@@ -149,20 +279,44 @@ export class GlassesApp {
     return this.favorites()[this.nav.favorite]
   }
 
+  /** The searches swiped through: a favorite's, or the one browsed search */
+  private positionCount(): number {
+    switch (this.nav.source) {
+      case 'favorite':
+        return this.currentFavorite()?.commands.length ?? 0
+      case 'search':
+        return 1
+    }
+  }
+
+  /** The favorite's command shown, the browsed search's, or null */
+  private currentCommand(): string | null {
+    switch (this.nav.source) {
+      case 'favorite':
+        return this.currentFavorite()?.commands[this.nav.position] ?? null
+      case 'search':
+        return this.nav.command || null
+    }
+  }
+
+  private answerTitle(): string {
+    if (this.nav.source === 'favorite') return this.currentFavorite()?.name ?? ''
+    return this.t.search
+  }
+
   private async openAnswer(): Promise<void> {
     this.stopRefresh()
     this.nav.view = 'answer'
     this.shownAnswer = null
-    const generation = await this.show(messagePage(this.currentFavorite()?.name ?? '', this.t.loadingTimetable))
+    const generation = await this.show(messagePage(this.answerTitle(), this.t.loadingTimetable))
     await this.refresh(generation)
     this.refreshTimer = setInterval(() => void this.refresh(this.generation), REFRESH_MS)
   }
 
   /** Runs the current search again; the page is rebuilt only when its layout changes */
   private async refresh(generation: number): Promise<void> {
-    const favorite = this.currentFavorite()
-    const command = favorite?.commands[this.nav.search]
-    if (!favorite || !command) return
+    const command = this.currentCommand()
+    if (command === null) return
     let answer: Answer
     try {
       await this.timetable
@@ -172,7 +326,7 @@ export class GlassesApp {
       answer = { pictogram: null, title: this.t.loadingFailed, subtitle: '', body: String(error), note: '' }
     }
     if (generation !== this.generation || this.nav.view !== 'answer') return
-    const position = { index: this.nav.search, count: favorite.commands.length }
+    const position = { index: this.nav.position, count: this.positionCount() }
     if (this.shownAnswer && this.shownAnswer.pictogram === answer.pictogram) {
       const c = answerContents(answer, position)
       await this.upgrade(ANSWER.title.id, ANSWER.title.name, c.title)
@@ -184,12 +338,17 @@ export class GlassesApp {
     this.shownAnswer = answer
   }
 
-  private async moveSearch(step: number): Promise<void> {
-    const count = this.currentFavorite()?.commands.length ?? 0
-    const next = this.nav.search + step
-    if (next < 0 || next >= count) return
-    this.nav.search = next
+  private async movePosition(step: number): Promise<void> {
+    const next = this.nav.position + step
+    if (next < 0 || next >= this.positionCount()) return
+    this.nav.position = next
     await this.openAnswer()
+  }
+
+  /** Back from an answer: to the browsed search's list, or home */
+  private async leaveAnswer(): Promise<void> {
+    if (this.nav.source === 'search') return this.showSearch()
+    await this.showHome()
   }
 
   private stopRefresh() {
@@ -201,9 +360,11 @@ export class GlassesApp {
 
   private async onEvent(event: EvenHubEvent): Promise<void> {
     const scroll = event.textEvent?.eventType
+    const listType = event.listEvent ? (event.listEvent.eventType ?? OsEventTypeList.CLICK_EVENT) : undefined
     const sys = event.sysEvent ? (event.sysEvent.eventType ?? OsEventTypeList.CLICK_EVENT) : undefined
     const step =
       scroll === OsEventTypeList.SCROLL_TOP_EVENT ? -1 : scroll === OsEventTypeList.SCROLL_BOTTOM_EVENT ? 1 : 0
+    const doubleTap = sys === OsEventTypeList.DOUBLE_CLICK_EVENT || listType === OsEventTypeList.DOUBLE_CLICK_EVENT
 
     if (sys === OsEventTypeList.FOREGROUND_EXIT_EVENT) return this.stopRefresh()
     if (sys === OsEventTypeList.FOREGROUND_ENTER_EVENT) {
@@ -216,15 +377,21 @@ export class GlassesApp {
         if (step) return this.moveSelection(step)
         if (sys === OsEventTypeList.CLICK_EVENT) return this.openSelection()
         // Double tap on the root page: the host asks before closing the app
-        if (sys === OsEventTypeList.DOUBLE_CLICK_EVENT) await this.bridge.shutDownPageContainer(1)
+        if (doubleTap) await this.bridge.shutDownPageContainer(1)
+        return
+      case 'search':
+        if (doubleTap) return this.searchBack()
+        if (listType === OsEventTypeList.CLICK_EVENT) {
+          return this.chooseSearchEntry(event.listEvent?.currentSelectItemIndex ?? 0)
+        }
         return
       case 'answer':
-        if (step) return this.moveSearch(step)
+        if (step) return this.movePosition(step)
         if (sys === OsEventTypeList.CLICK_EVENT) return this.refresh(this.generation)
-        if (sys === OsEventTypeList.DOUBLE_CLICK_EVENT) return this.showHome()
+        if (doubleTap) return this.leaveAnswer()
         return
       case 'message':
-        if (sys === OsEventTypeList.DOUBLE_CLICK_EVENT || sys === OsEventTypeList.CLICK_EVENT) return this.showHome()
+        if (doubleTap || sys === OsEventTypeList.CLICK_EVENT) return this.showHome()
     }
   }
 }

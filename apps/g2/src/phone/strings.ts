@@ -1,6 +1,6 @@
 // Phone page wording in French and English. The question steps and proposals come from the core,
-// in French: the usual steps are translated here, the stop and line names need not be.
-import type { Lang } from '../i18n.ts'
+// in French: the usual steps are translated (shared with the glasses), the stop and line names need not be.
+import { strings, type Lang } from '../i18n.ts'
 
 export interface PhoneStrings {
   title: string
@@ -64,7 +64,7 @@ const fr: PhoneStrings = {
     nearby: '« À proximité » dépend de l’endroit où vous êtes : posez-la depuis les lunettes.',
     incomplete: 'Question incomplète : choisissez parmi les propositions.',
   },
-  steps: {},
+  steps: strings.fr.steps,
 }
 
 const en: PhoneStrings = {
@@ -99,19 +99,7 @@ const en: PhoneStrings = {
     nearby: '“Nearby” depends on where you are: ask it from the glasses.',
     incomplete: 'Incomplete question: pick from the proposals.',
   },
-  steps: {
-    'Que cherches-tu ?': 'What are you looking for?',
-    'Quelle ligne ?': 'Which line?',
-    'Quel métro ?': 'Which metro?',
-    'Métro 1 ou 2 ?': 'Metro 1 or 2?',
-    'Quel arrêt ?': 'Which stop?',
-    'Vers quelle direction ?': 'Which direction?',
-    'Direction ? (facultatif)': 'Direction? (optional)',
-    'Quelle station ?': 'Which station?',
-    'Prendre ou déposer ? (facultatif)': 'Take or return? (optional)',
-    "C'est complet": 'Complete',
-    "V'Lille injoignable": "V'Lille unreachable",
-  },
+  steps: strings.en.steps,
 }
 
 export const phoneStrings: Record<Lang, PhoneStrings> = { fr, en }

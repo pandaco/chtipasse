@@ -1,10 +1,11 @@
 // Glasses page layouts (576 × 288, 27 px lines). Pure: they describe the containers, the app
 // sends them. One full-screen text layer, first and so at the back, catches the gestures.
-import type { ImageContainerProperty, TextContainerProperty } from '@evenrealities/even_hub_sdk'
+import type { ImageContainerProperty, ListContainerProperty, TextContainerProperty } from '@evenrealities/even_hub_sdk'
 import { favoritePictogram, summaryOf, type Favorite, type Pictogram } from '../favorites.ts'
 import type { Answer } from '../format.ts'
 import type { Strings } from '../i18n.ts'
 import { PICTOGRAM_SIZE } from './pictograms.ts'
+import type { SearchEntry } from './search.ts'
 
 export const ROWS_PER_PAGE = 3
 const SELECTED = '▶'
@@ -12,10 +13,14 @@ const ITEM = '▷'
 
 type Text = Partial<TextContainerProperty> & { containerID: number; containerName: string; content: string }
 type Image = Partial<ImageContainerProperty> & { containerID: number; containerName: string }
+/** A list, its items given as names: the app builds the item container */
+type List = Omit<Partial<ListContainerProperty>, 'itemContainer'> & { containerID: number; containerName: string; items: string[] }
 
 export interface Page {
   texts: Text[]
   images: { container: Image; pictogram: Pictogram }[]
+  /** A list catches the gestures itself: a page with one has no event layer */
+  lists?: List[]
 }
 
 const text = (id: number, name: string, x: number, y: number, width: number, height: number, content: string): Text => ({
@@ -148,4 +153,34 @@ export function answerPage(answer: Answer, position: { index: number; count: num
 /** A plain message where an answer goes: loading, failure, not there yet */
 export function messagePage(title: string, body = ''): Page {
   return answerPage({ pictogram: null, title, subtitle: '', body, note: '' }, null)
+}
+
+// Search ---------------------------------------------------------------------------------
+
+export const SEARCH = {
+  title: { id: 2, name: 'step' },
+  list: { id: 3, name: 'choices' },
+}
+
+/** The step's question above the list of choices; the firmware moves the selection itself */
+export function searchPage(title: string, entries: SearchEntry[]): Page {
+  return {
+    texts: [text(SEARCH.title.id, SEARCH.title.name, 8, 0, 568, 36, title)],
+    images: [],
+    lists: [
+      {
+        containerID: SEARCH.list.id,
+        containerName: SEARCH.list.name,
+        xPosition: 0,
+        yPosition: 40,
+        width: 576,
+        height: 248,
+        borderWidth: 0,
+        borderColor: 0,
+        paddingLength: 4,
+        isEventCapture: 1,
+        items: entries.map((e) => e.label),
+      },
+    ],
+  }
 }

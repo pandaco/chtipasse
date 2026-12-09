@@ -10,7 +10,14 @@ export interface Strings {
   noFavorites: string
   loadingTimetable: string
   loadingFailed: string
+  /** Search list: the item that runs the search typed so far, and the ones that turn the pages */
+  showDepartures: string
+  more: string
+  previous: string
+  back: string
   comingSoon: string
+  /** The core's question steps (« Quel arrêt ? »…), translated when the core's French is not wanted */
+  steps: Record<string, string>
   realtime: string
   scheduled: string
   scheduledOnly: string
@@ -36,7 +43,13 @@ const fr: Strings = {
   noFavorites: 'Ajoutez vos favoris\nsur la page du téléphone',
   loadingTimetable: 'Chargement des horaires…',
   loadingFailed: 'Horaires indisponibles',
+  showDepartures: 'Voir les passages',
+  more: 'Suite…',
+  previous: '… Précédents',
+  back: 'Retour',
   comingSoon: 'Bientôt disponible',
+  // The app says « vous »: the core's first step says « tu »
+  steps: { 'Que cherches-tu ?': 'Que cherchez-vous ?' },
   realtime: 'temps réel',
   scheduled: 'prévu',
   scheduledOnly: 'horaires prévus seulement',
@@ -60,7 +73,24 @@ const en: Strings = {
   noFavorites: 'Add your favorites\non the phone page',
   loadingTimetable: 'Loading timetable…',
   loadingFailed: 'Timetable unavailable',
+  showDepartures: 'Show departures',
+  more: 'More…',
+  previous: '… Previous',
+  back: 'Back',
   comingSoon: 'Coming soon',
+  steps: {
+    'Que cherches-tu ?': 'What are you looking for?',
+    'Quelle ligne ?': 'Which line?',
+    'Quel métro ?': 'Which metro?',
+    'Métro 1 ou 2 ?': 'Metro 1 or 2?',
+    'Quel arrêt ?': 'Which stop?',
+    'Vers quelle direction ?': 'Which direction?',
+    'Direction ? (facultatif)': 'Direction? (optional)',
+    'Quelle station ?': 'Which station?',
+    'Prendre ou déposer ? (facultatif)': 'Take or return? (optional)',
+    "C'est complet": 'Complete',
+    "V'Lille injoignable": "V'Lille unreachable",
+  },
   realtime: 'live',
   scheduled: 'scheduled',
   scheduledOnly: 'scheduled times only',
