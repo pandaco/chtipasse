@@ -1,0 +1,143 @@
+// Glasses page layouts (576 × 288, 27 px lines). Pure: they describe the containers, the app
+// sends them. One full-screen text layer, first and so at the back, catches the gestures.
+import type { ImageContainerProperty, TextContainerProperty } from '@evenrealities/even_hub_sdk'
+import { favoritePictogram, summaryOf, type Favorite, type Pictogram } from '../favorites.ts'
+import type { Answer } from '../format.ts'
+import type { Strings } from '../i18n.ts'
+import { PICTOGRAM_SIZE } from './pictograms.ts'
+
+export const ROWS_PER_PAGE = 3
+const SELECTED = '▶'
+const ITEM = '▷'
+
+type Text = Partial<TextContainerProperty> & { containerID: number; containerName: string; content: string }
+type Image = Partial<ImageContainerProperty> & { containerID: number; containerName: string }
+
+export interface Page {
+  texts: Text[]
+  images: { container: Image; pictogram: Pictogram }[]
+}
+
+const text = (id: number, name: string, x: number, y: number, width: number, height: number, content: string): Text => ({
+  containerID: id,
+  containerName: name,
+  xPosition: x,
+  yPosition: y,
+  width,
+  height,
+  borderWidth: 0,
+  borderColor: 0,
+  paddingLength: 4,
+  content: content || ' ',
+})
+
+const image = (id: number, name: string, x: number, y: number): Image => ({
+  containerID: id,
+  containerName: name,
+  xPosition: x,
+  yPosition: y,
+  width: PICTOGRAM_SIZE,
+  height: PICTOGRAM_SIZE,
+})
+
+/** The layer that receives taps and swipes: an empty text container may not be blank */
+const eventLayer = (): Text => ({ ...text(1, 'events', 0, 0, 576, 288, ' '), paddingLength: 0, isEventCapture: 1 })
+
+// Home -----------------------------------------------------------------------------------
+
+/** Home items: the favorites, then Nearby and Search */
+export type HomeItem = { kind: 'favorite'; index: number } | { kind: 'nearby' } | { kind: 'search' }
+
+export function homeItems(favorites: Favorite[]): HomeItem[] {
+  return [...favorites.map((_, index) => ({ kind: 'favorite' as const, index })), { kind: 'nearby' }, { kind: 'search' }]
+}
+
+/** The page of favorites shown while an item is selected: Nearby and Search stay on the last one */
+export function homePageOf(favorites: Favorite[], selected: number): number {
+  const lastPage = Math.max(0, Math.ceil(favorites.length / ROWS_PER_PAGE) - 1)
+  return selected < favorites.length ? Math.floor(selected / ROWS_PER_PAGE) : lastPage
+}
+
+export const HOME = {
+  header: { id: 2, name: 'header' },
+  pager: { id: 3, name: 'pager' },
+  row: (i: number) => ({ id: 4 + i, name: `row${i}` }),
+  icon: (i: number) => ({ id: 7 + i, name: `icon${i}` }),
+  footer: { id: 10, name: 'footer' },
+}
+
+/** Contents of the home texts that follow the selection: rows and footer */
+export function homeContents(favorites: Favorite[], selected: number, t: Strings) {
+  const page = homePageOf(favorites, selected)
+  const first = page * ROWS_PER_PAGE
+  const rows = favorites.slice(first, first + ROWS_PER_PAGE).map((f, i) => {
+    const mark = first + i === selected ? `${SELECTED} ` : ''
+    return `${mark}${f.name}\n${summaryOf(f)}`
+  })
+  const mark = (index: number) => (index === selected ? SELECTED : ITEM)
+  const n = favorites.length
+  const footer = `${mark(n)} ${t.nearby}          ${mark(n + 1)} ${t.search}`
+  return { page, rows, footer }
+}
+
+export function homePage(favorites: Favorite[], selected: number, t: Strings): Page {
+  const { page, rows, footer } = homeContents(favorites, selected, t)
+  const pages = Math.max(1, Math.ceil(favorites.length / ROWS_PER_PAGE))
+  const texts = [
+    eventLayer(),
+    text(HOME.header.id, HOME.header.name, 8, 0, 470, 36, t.favorites),
+    text(HOME.pager.id, HOME.pager.name, 496, 0, 80, 36, pages > 1 ? `${page + 1}/${pages}` : ''),
+    ...(rows.length > 0
+      ? rows.map((content, i) => text(HOME.row(i).id, HOME.row(i).name, 64, 40 + i * 64, 512, 62, content))
+      : [text(HOME.row(0).id, HOME.row(0).name, 16, 40, 560, 62, t.noFavorites)]),
+    text(HOME.footer.id, HOME.footer.name, 8, 240, 568, 44, footer),
+  ]
+  const first = page * ROWS_PER_PAGE
+  const images = favorites.slice(first, first + ROWS_PER_PAGE).map((f, i) => ({
+    container: image(HOME.icon(i).id, HOME.icon(i).name, 14, 50 + i * 64),
+    pictogram: favoritePictogram(f),
+  }))
+  return { texts, images }
+}
+
+// Answer ---------------------------------------------------------------------------------
+
+export const ANSWER = {
+  icon: { id: 2, name: 'icon' },
+  title: { id: 3, name: 'title' },
+  body: { id: 4, name: 'body' },
+  note: { id: 5, name: 'note' },
+}
+
+/** Title block next to the pictogram, the body, then the note and the position in the favorite */
+export function answerContents(answer: Answer, position: { index: number; count: number } | null) {
+  const where = position && position.count > 1 ? `${position.index + 1}/${position.count}` : ''
+  const arrows = position && position.count > 1 ? `${position.index > 0 ? '▲' : ' '}${position.index < position.count - 1 ? '▼' : ' '}` : ''
+  return {
+    title: answer.subtitle ? `${answer.title}\n${answer.subtitle}` : answer.title,
+    body: answer.body,
+    note: [answer.note, [where, arrows].filter(Boolean).join(' ')].filter(Boolean).join('      '),
+  }
+}
+
+export function answerPage(answer: Answer, position: { index: number; count: number } | null): Page {
+  const c = answerContents(answer, position)
+  const left = answer.pictogram ? 64 : 8
+  return {
+    texts: [
+      eventLayer(),
+      text(ANSWER.title.id, ANSWER.title.name, left, 0, 576 - left, 62, c.title),
+      // Seven 27 px lines need the whole height: a thinner padding avoids a scroll bar
+      { ...text(ANSWER.body.id, ANSWER.body.name, 8, 62, 568, 196, c.body), paddingLength: 2 },
+      { ...text(ANSWER.note.id, ANSWER.note.name, 8, 258, 568, 30, c.note), paddingLength: 1 },
+    ],
+    images: answer.pictogram
+      ? [{ container: image(ANSWER.icon.id, ANSWER.icon.name, 14, 10), pictogram: answer.pictogram }]
+      : [],
+  }
+}
+
+/** A plain message where an answer goes: loading, failure, not there yet */
+export function messagePage(title: string, body = ''): Page {
+  return answerPage({ pictogram: null, title, subtitle: '', body, note: '' }, null)
+}

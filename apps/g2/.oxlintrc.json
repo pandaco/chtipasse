@@ -12,6 +12,15 @@
     "suspicious": "warn"
   },
   "rules": {
-    "unicorn/require-post-message-target-origin": "off"
+    "unicorn/require-post-message-target-origin": "off",
+    "eslint/no-underscore-dangle": [
+      "warn",
+      {
+        "allow": [
+          "__getStateSnapshot",
+          "__restoreState"
+        ]
+      }
+    ]
   }
 }

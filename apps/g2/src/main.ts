@@ -1,12 +1,18 @@
-// Step 0 spike: proves the Kotlin core runs in the Even Hub WebView and measures a cold start.
-// Replaced by the real glasses UI once the timings are known.
-import {
-  CreateStartUpPageContainer,
-  TextContainerProperty,
-  TextContainerUpgrade,
-  waitForEvenAppBridge,
-} from '@evenrealities/even_hub_sdk'
+// Chtipasse on the glasses: the home shows at once, the timetable loads behind it in the worker
+import { waitForEvenAppBridge } from '@evenrealities/even_hub_sdk'
 import { CoreClient } from './core/client.ts'
+import { FAVORITES_KEY, parseFavorites, type Favorite } from './favorites.ts'
+import { GlassesApp, type Navigation } from './glasses/app.ts'
+import { detectLang, strings } from './i18n.ts'
+
+declare global {
+  interface Window {
+    /** Called by the host before it moves the page to a background WebView */
+    __getStateSnapshot?: () => string
+    /** Called by the host with that snapshot once the new WebView has loaded */
+    __restoreState?: (snapshot: unknown) => void
+  }
+}
 
 const log = document.getElementById('log')!
 const say = (line: string) => {
@@ -14,53 +20,41 @@ const say = (line: string) => {
   log.textContent += `${line}\n`
 }
 
-const bridge = await waitForEvenAppBridge()
-const screen = { containerID: 1, containerName: 'main' }
-
-await bridge.createStartUpPageContainer(
-  new CreateStartUpPageContainer({
-    containerTotalNum: 1,
-    textObject: [
-      new TextContainerProperty({
-        ...screen,
-        xPosition: 0,
-        yPosition: 0,
-        width: 576,
-        height: 288,
-        borderWidth: 0,
-        borderColor: 0,
-        paddingLength: 8,
-        content: 'Chtipasse\nLoading timetable…',
-        isEventCapture: 1,
-      }),
-    ],
-  }),
-)
-
-const show = (content: string) =>
-  bridge.textContainerUpgrade(
-    new TextContainerUpgrade({ ...screen, content: content.slice(0, 1900), contentOffset: 0, contentLength: 0 }),
-  )
-
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
-
-try {
-  const core = new CoreClient()
-  const prepared = await core.prepare()
-  say(`timetable ready in ${seconds(prepared.elapsedMs)}`)
-
-  const cold = await core.run(['tram', 'croise', 'laroche'])
-  say(`first query in ${Math.round(cold.elapsedMs)} ms (exit ${cold.value.exit})`)
-  const warm = await core.run(['tram', 'croise', 'laroche'])
-  say(`second query in ${Math.round(warm.elapsedMs)} ms`)
-
-  const answer = (warm.value.out || warm.value.err).trim()
-  say(answer)
-  await show(
-    `${answer}\n\n[timetable ${seconds(prepared.elapsedMs)} · query ${Math.round(cold.elapsedMs)} ms · ` +
-      `warm ${Math.round(warm.elapsedMs)} ms]`,
-  )
-} catch (error) {
-  say(`failed: ${String(error)}`)
-  await show(`Chtipasse\nFailed: ${String(error)}`)
+// The host may hand the snapshot back before the app is ready: keep it until then
+let app: GlassesApp | undefined
+let restored: Partial<Navigation> | undefined
+window.__getStateSnapshot = () => JSON.stringify({ navigation: app?.navigation ?? restored ?? {} })
+window.__restoreState = (snapshot) => {
+  try {
+    const state = (typeof snapshot === 'string' ? JSON.parse(snapshot) : snapshot) as {
+      navigation?: Partial<Navigation>
+    }
+    restored = state?.navigation
+  } catch {
+    restored = undefined
+  }
 }
+
+const bridge = await waitForEvenAppBridge()
+const t = strings[detectLang(navigator.language)]
+let favorites: Favorite[] = parseFavorites(await bridge.getLocalStorage(FAVORITES_KEY))
+
+const core = new CoreClient()
+const timetable = core.prepare().then(
+  (prepared) => say(`timetable ready in ${(prepared.elapsedMs / 1000).toFixed(1)} s`),
+  (error: unknown) => {
+    say(`timetable failed: ${String(error)}`)
+    throw error
+  },
+)
+// The failure is shown by the first answer that needs the timetable
+timetable.catch(() => undefined)
+
+app = new GlassesApp(bridge, core, timetable, () => favorites, t)
+await app.start(restored)
+say(`${favorites.length} favorites`)
+
+// The phone page (step 4) writes the favorites; reread them when the user comes back here
+window.addEventListener('focus', async () => {
+  favorites = parseFavorites(await bridge.getLocalStorage(FAVORITES_KEY))
+})
