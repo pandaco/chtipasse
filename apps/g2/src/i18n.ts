@@ -1,0 +1,99 @@
+// Glasses wording in French and English. The core answers in French: only its free-text error
+// messages stay French in English mode, behind a short English line chosen from the error code.
+
+export type Lang = 'fr' | 'en'
+
+export interface Strings {
+  favorites: string
+  nearby: string
+  search: string
+  noFavorites: string
+  loadingTimetable: string
+  loadingFailed: string
+  comingSoon: string
+  realtime: string
+  scheduled: string
+  scheduledOnly: string
+  staleTimetable: string
+  noDeparture: string
+  bikes: (n: number) => string
+  docks: (n: number) => string
+  outOfService: string
+  unknownStatus: string
+  updatedAgo: (minutes: number) => string
+  /** Remaining time, `minutes` already rounded by the core */
+  inMinutes: (minutes: number) => string
+  /** Clock time "HH:MM" written the local way */
+  clock: (hhmm: string) => string
+  errorTitle: string
+  errors: Record<string, string>
+}
+
+const fr: Strings = {
+  favorites: 'Liste des favoris',
+  nearby: 'À proximité',
+  search: 'Chercher',
+  noFavorites: 'Ajoutez vos favoris\nsur la page du téléphone',
+  loadingTimetable: 'Chargement des horaires…',
+  loadingFailed: 'Horaires indisponibles',
+  comingSoon: 'Bientôt disponible',
+  realtime: 'temps réel',
+  scheduled: 'prévu',
+  scheduledOnly: 'horaires prévus seulement',
+  staleTimetable: 'horaires peut-être périmés',
+  noDeparture: 'aucun passage',
+  bikes: (n) => `${n} vélo${n > 1 ? 's' : ''}`,
+  docks: (n) => `${n} place${n > 1 ? 's' : ''}`,
+  outOfService: 'hors service',
+  unknownStatus: 'état inconnu',
+  updatedAgo: (m) => (m < 1 ? "à l'instant" : `il y a ${m} min`),
+  inMinutes: (m) => (m < 1 ? 'à quai' : `${m} min`),
+  clock: (hhmm) => hhmm.replace(':', ' h '),
+  errorTitle: 'Oups',
+  errors: {},
+}
+
+const en: Strings = {
+  favorites: 'Favorites',
+  nearby: 'Nearby',
+  search: 'Search',
+  noFavorites: 'Add your favorites\non the phone page',
+  loadingTimetable: 'Loading timetable…',
+  loadingFailed: 'Timetable unavailable',
+  comingSoon: 'Coming soon',
+  realtime: 'live',
+  scheduled: 'scheduled',
+  scheduledOnly: 'scheduled times only',
+  staleTimetable: 'timetable may be outdated',
+  noDeparture: 'no departure',
+  bikes: (n) => `${n} bike${n === 1 ? '' : 's'}`,
+  docks: (n) => `${n} dock${n === 1 ? '' : 's'}`,
+  outOfService: 'out of service',
+  unknownStatus: 'status unknown',
+  updatedAgo: (m) => (m < 1 ? 'just now' : `${m} min ago`),
+  inMinutes: (m) => (m < 1 ? 'now' : `${m} min`),
+  clock: (hhmm) => hhmm,
+  errorTitle: 'Oops',
+  errors: {
+    gtfs_unavailable: 'Timetable unavailable',
+    unknown_line: 'Unknown line',
+    missing_line: 'Line missing',
+    unknown_metro: 'Unknown metro line',
+    unknown_stop: 'Unknown stop',
+    ambiguous_stop: 'Several stops match',
+    unknown_direction: 'Unknown direction',
+    stop_not_in_direction: 'Stop not served this way',
+    missing_stop: 'Stop missing',
+    unknown_station: "Unknown V'Lille station",
+    missing_station: "V'Lille station missing",
+    bike_service_unreachable: "V'Lille unreachable",
+    unknown_command: 'Unknown search',
+  },
+}
+
+export const strings: Record<Lang, Strings> = { fr, en }
+
+/** French for French speakers, English for everyone else */
+export function detectLang(locale: string | undefined): Lang {
+  return locale?.toLowerCase().startsWith('fr') ? 'fr' : 'en'
+}

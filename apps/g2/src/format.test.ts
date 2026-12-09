@@ -1,0 +1,128 @@
+// The answers come from the executable contract (libs/contract/expected), so the glasses text is
+// checked against what the core really prints.
+import { describe, expect, it } from 'vitest'
+import arret from '../../../libs/contract/expected/json-arret.txt?raw'
+import arretSansDirect from '../../../libs/contract/expected/json-arret-sans-direct.txt?raw'
+import autour from '../../../libs/contract/expected/json-autour.txt?raw'
+import busSansTempsReel from '../../../libs/contract/expected/json-bus-sans-temps-reel.txt?raw'
+import erreurArret from '../../../libs/contract/expected/json-erreur-arret.txt?raw'
+import listeArrets from '../../../libs/contract/expected/json-liste-arrets.txt?raw'
+import tram from '../../../libs/contract/expected/json-tram-temps-reel.txt?raw'
+import veloHorsService from '../../../libs/contract/expected/json-velo-hors-service.txt?raw'
+import veloPlusieurs from '../../../libs/contract/expected/json-velo-plusieurs.txt?raw'
+import veloPrendre from '../../../libs/contract/expected/json-velo-prendre.txt?raw'
+import { parseResponse } from './core/responses.ts'
+import { BODY_LINES, clip, departureTime, formatAnswer, gauge } from './format.ts'
+import { strings } from './i18n.ts'
+
+const fr = strings.fr
+const en = strings.en
+/** Expected files end with the exit code line, which is not part of the JSON */
+const answer = (expected: string) => parseResponse(expected.replace(/\[exit \d+\]\s*$/, ''))
+
+const dep = (minutes: number, realtime = true) => ({ time: '2026-10-10T13:35:00+02:00', minutes, realtime })
+
+describe('departureTime', () => {
+  it('shows the time left within the hour, with the realtime mark', () => {
+    expect(departureTime(dep(4), fr)).toBe('4 min ●')
+    expect(departureTime(dep(13, false), en)).toBe('13 min ○')
+  })
+
+  it('shows the clock time from an hour away', () => {
+    expect(departureTime(dep(60), fr)).toBe('13 h 35 ●')
+    expect(departureTime(dep(75, false), en)).toBe('13:35 ○')
+    expect(departureTime({ time: '2026-10-11T07:52:00+02:00', minutes: 600, realtime: false }, fr)).toBe('7 h 52 ○')
+  })
+
+  it('says the vehicle is there under a minute', () => {
+    expect(departureTime(dep(0), fr)).toBe('à quai ●')
+    expect(departureTime(dep(0), en)).toBe('now ●')
+  })
+})
+
+describe('formatAnswer', () => {
+  it('lays out a line at one stop, one direction per two lines', () => {
+    const a = formatAnswer(answer(tram), fr)
+    expect(a).toMatchObject({ pictogram: 'tram', title: 'Tram', subtitle: 'Croise Laroche' })
+    expect(a.body.split('\n')).toEqual(['→ Roubaix Eurotéléport', '   1 min ●    13 min ●'])
+    expect(a.note).toBe('● temps réel   ○ prévu')
+  })
+
+  it('warns when only scheduled times are known', () => {
+    const a = formatAnswer(answer(busSansTempsReel), en)
+    expect(a.pictogram).toBe('bus')
+    expect(a.note).toBe('○ scheduled times only')
+  })
+
+  it('lists every line at a stop, the destination as subtitle', () => {
+    const withDestination = formatAnswer(answer(arretSansDirect), fr)
+    expect(withDestination.subtitle).toMatch(/^→ /)
+    const a = formatAnswer(answer(arret), fr)
+    expect(a.title).toBe('Victoire')
+    expect(a.body.split('\n').slice(0, 2)).toEqual(['Tram', expect.stringMatching(/^ {2}→ .+ {3}.+ [●○]/)])
+  })
+
+  it('never goes past the body height', () => {
+    for (const expected of [arret, arretSansDirect, autour, listeArrets, veloPlusieurs]) {
+      const lines = formatAnswer(answer(expected), fr).body.split('\n')
+      expect(lines.length).toBeLessThanOrEqual(BODY_LINES)
+    }
+  })
+
+  it('shows one V-Lille station big, bikes first when taking one', () => {
+    const a = formatAnswer(answer(veloPrendre), fr)
+    expect(a).toMatchObject({ pictogram: 'bike', title: "V'Lille · Rihour" })
+    expect(a.body.split('\n')).toEqual([
+      expect.stringMatching(/^[█─]{16} {3}\d+ vélos?$/),
+      '',
+      expect.stringMatching(/^[█─]{16} {3}\d+ places?$/),
+    ])
+    expect(a.subtitle).toMatch(/^\d+ vélos? · \d+ places?$/)
+    expect(a.note).toMatch(/^il y a \d+ min$/)
+  })
+
+  it('says a station is out of service, without gauges', () => {
+    expect(formatAnswer(answer(veloHorsService), en)).toMatchObject({ subtitle: 'out of service', body: '' })
+  })
+
+  it('lists several stations under the search', () => {
+    const a = formatAnswer(answer(veloPlusieurs), en)
+    expect(a.title).toBe("V'Lille")
+    expect(a.body).toMatch(/\d+ bikes? · \d+ docks?/)
+  })
+
+  it('lists nearby stops with their distance and lines', () => {
+    const a = formatAnswer(answer(autour), fr)
+    expect(a.title).toBe('À proximité')
+    expect(a.body.split('\n')[0]).toMatch(/\d+ m {2}\S/)
+  })
+
+  it('shows the core message in French, a short line from the code in English', () => {
+    const r = answer(erreurArret)
+    expect(formatAnswer(r, fr)).toMatchObject({ title: 'Oups', body: expect.stringContaining('zzz') })
+    expect(formatAnswer(r, en)).toMatchObject({ title: 'Unknown stop', body: '' })
+  })
+
+  it('keeps unreadable output as an error', () => {
+    expect(formatAnswer(parseResponse('boom'), fr)).toMatchObject({ pictogram: null, body: 'boom' })
+  })
+})
+
+describe('clip', () => {
+  it('cuts long names with an ellipsis', () => {
+    expect(clip('Lille Chu - Centre Oscar Lambret', 12)).toBe('Lille Chu -…')
+    expect(clip('Rihour', 12)).toBe('Rihour')
+  })
+})
+
+describe('gauge', () => {
+  it('fills the share of the capacity', () => {
+    expect(gauge(8, 32, 8)).toBe('██──────')
+    expect(gauge(32, 32, 8)).toBe('████████')
+  })
+
+  it('shows one cell for a single bike, none for zero', () => {
+    expect(gauge(1, 40, 8)).toBe('█───────')
+    expect(gauge(0, 40, 8)).toBe('────────')
+  })
+})
