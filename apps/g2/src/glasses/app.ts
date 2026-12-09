@@ -36,6 +36,7 @@ import {
   ANSWER,
   answerContents,
   answerPage,
+  sameAnswerLayout,
   HOME,
   homeContents,
   homeItems,
@@ -44,7 +45,7 @@ import {
   searchPage,
   type Page,
 } from './pages.ts'
-import { pictogramPng } from './pictograms.ts'
+import { pictogramPng, preparePictograms } from './pictograms.ts'
 import { endsQuestion, searchEntries, stepTitle, type SearchEntry } from './search.ts'
 
 export const REFRESH_MS = 30_000
@@ -108,6 +109,7 @@ export class GlassesApp {
     private readonly favorites: () => Favorite[],
     private t: Strings,
   ) {
+    preparePictograms()
     timetable.then(
       () => (this.timetableReady = true),
       () => undefined,
@@ -340,6 +342,19 @@ export class GlassesApp {
     }
   }
 
+  /** The pictogram the answer will have, when it is known before asking */
+  private expectedPictogram(): Answer['pictogram'] {
+    if (this.nav.source === 'favorite') {
+      const favorite = this.currentFavorite()
+      return favorite ? favoritePictogram(favorite) : null
+    }
+    if (this.nav.source === 'nearby' && this.nav.nearbyOrder?.length) {
+      const mode = this.nearbyMode()
+      return mode === 'velo' ? 'bike' : mode
+    }
+    return null
+  }
+
   private answerTitle(): string {
     if (this.nav.source === 'favorite') return this.currentFavorite()?.name ?? ''
     return this.nav.source === 'nearby' ? this.t.nearby : this.t.search
@@ -350,7 +365,11 @@ export class GlassesApp {
     this.nav.view = 'answer'
     this.shownAnswer = null
     const waiting = this.nav.source === 'nearby' && !this.positionFresh() ? this.t.locating : this.t.searching
-    const generation = await this.show(messagePage(this.answerTitle(), waiting))
+    // The waiting page already has the answer's pictogram: the answer then only changes the texts,
+    // and the pictogram, sent once, stays on screen
+    const loading: Answer = { pictogram: this.expectedPictogram(), title: this.answerTitle(), subtitle: '', body: waiting, note: '' }
+    const generation = await this.show(answerPage(loading, null))
+    this.shownAnswer = loading
     await this.refresh(generation)
     this.refreshTimer = setInterval(() => void this.refresh(this.generation), REFRESH_MS)
   }
@@ -471,7 +490,7 @@ export class GlassesApp {
   /** Shows [answer]; the page is rebuilt only when its layout changes */
   private async render(answer: Answer): Promise<void> {
     const position = { index: this.nav.position, count: this.positionCount() }
-    if (this.shownAnswer && this.shownAnswer.pictogram === answer.pictogram) {
+    if (this.shownAnswer && sameAnswerLayout(this.shownAnswer, answer)) {
       const c = answerContents(answer, position)
       await this.upgrade(ANSWER.title.id, ANSWER.title.name, c.title)
       await this.upgrade(ANSWER.body.id, ANSWER.body.name, c.body)

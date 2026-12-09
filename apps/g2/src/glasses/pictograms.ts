@@ -63,6 +63,11 @@ const drawings: Record<Pictogram, (g: Pen) => void> = {
 
 const cache = new Map<Pictogram, Promise<number[]>>()
 
+/** Draws every pictogram ahead, so that the first page to show one does not wait for the drawing */
+export function preparePictograms(): void {
+  for (const pictogram of Object.keys(drawings) as Pictogram[]) void pictogramPng(pictogram)
+}
+
 async function render(pictogram: Pictogram): Promise<number[]> {
   const canvas = document.createElement('canvas')
   canvas.width = PICTOGRAM_SIZE

@@ -133,19 +133,33 @@ export function answerContents(answer: Answer, position: { index: number; count:
   }
 }
 
+const ICON_TOP = 10
+
+/** One title line beside a pictogram, centered on it */
+const titleAlone = (answer: Answer) => Boolean(answer.pictogram) && !answer.subtitle
+
+/** Whether [b] can replace [a] by changing texts only: same pictogram, same title position */
+export function sameAnswerLayout(a: Answer, b: Answer): boolean {
+  return a.pictogram === b.pictogram && titleAlone(a) === titleAlone(b)
+}
+
 export function answerPage(answer: Answer, position: { index: number; count: number } | null): Page {
   const c = answerContents(answer, position)
   const left = answer.pictogram ? 64 : 8
   return {
     texts: [
       eventLayer(),
-      text(ANSWER.title.id, ANSWER.title.name, left, 0, 576 - left, 62, c.title),
+      // The firmware does not center text vertically: a lone title line is placed level with the
+      // pictogram's middle, a title over two lines fills the block beside it
+      titleAlone(answer)
+        ? text(ANSWER.title.id, ANSWER.title.name, left, ICON_TOP + PICTOGRAM_SIZE / 2 - 18, 576 - left, 36, c.title)
+        : text(ANSWER.title.id, ANSWER.title.name, left, 0, 576 - left, 62, c.title),
       // Seven 27 px lines need the whole height: a thinner padding avoids a scroll bar
       { ...text(ANSWER.body.id, ANSWER.body.name, 8, 62, 568, 196, c.body), paddingLength: 2 },
       { ...text(ANSWER.note.id, ANSWER.note.name, 8, 258, 568, 30, c.note), paddingLength: 1 },
     ],
     images: answer.pictogram
-      ? [{ container: image(ANSWER.icon.id, ANSWER.icon.name, 14, 10), pictogram: answer.pictogram }]
+      ? [{ container: image(ANSWER.icon.id, ANSWER.icon.name, 14, ICON_TOP), pictogram: answer.pictogram }]
       : [],
   }
 }
