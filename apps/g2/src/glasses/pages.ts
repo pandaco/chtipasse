@@ -9,6 +9,8 @@ import type { SearchEntry } from './search.ts'
 
 export const ROWS_PER_PAGE = 3
 const SELECTED = '▶'
+/** Text brightness (0–4, 4 by default): what recedes is two levels down, the least the glasses show clearly */
+const DIM = 2
 const ITEM = '▷'
 
 type Text = Partial<TextContainerProperty> & { containerID: number; containerName: string; content: string }
@@ -99,9 +101,13 @@ export function homePage(favorites: Favorite[], selected: number, t: Strings): P
       ? []
       : [{ ...text(HOME.frame.id, HOME.frame.name, 6, rowY(framed), 564, 62, ' '), borderWidth: 2, borderColor: 15, borderRadius: 8 }]),
     text(HOME.header.id, HOME.header.name, 8, 0, 470, 36, t.favorites),
-    text(HOME.pager.id, HOME.pager.name, 496, 0, 80, 36, pages > 1 ? `${page + 1}/${pages}` : ''),
+    { ...text(HOME.pager.id, HOME.pager.name, 496, 0, 80, 36, pages > 1 ? `${page + 1}/${pages}` : ''), textColor: DIM },
     ...(rows.length > 0
-      ? rows.map((content, i) => text(HOME.row(i).id, HOME.row(i).name, 66, rowY(i), 500, 62, content))
+      ? // The framed favorite at full brightness, the others behind it
+        rows.map((content, i) => ({
+          ...text(HOME.row(i).id, HOME.row(i).name, 66, rowY(i), 500, 62, content),
+          ...(i === framed ? {} : { textColor: DIM }),
+        }))
       : [text(HOME.row(0).id, HOME.row(0).name, 16, 40, 560, 62, t.noFavorites)]),
     text(HOME.footer.id, HOME.footer.name, 8, 240, 568, 44, footer),
   ]
@@ -156,7 +162,8 @@ export function answerPage(answer: Answer, position: { index: number; count: num
         : text(ANSWER.title.id, ANSWER.title.name, left, 0, 576 - left, 62, c.title),
       // Seven 27 px lines need the whole height: a thinner padding avoids a scroll bar
       { ...text(ANSWER.body.id, ANSWER.body.name, 8, 62, 568, 196, c.body), paddingLength: 2 },
-      { ...text(ANSWER.note.id, ANSWER.note.name, 8, 258, 568, 30, c.note), paddingLength: 1 },
+      // The legend and the page number: there when looked for, behind the departures
+      { ...text(ANSWER.note.id, ANSWER.note.name, 8, 258, 568, 30, c.note), paddingLength: 1, textColor: DIM },
     ],
     images: answer.pictogram
       ? [{ container: image(ANSWER.icon.id, ANSWER.icon.name, 14, ICON_TOP), pictogram: answer.pictogram }]
