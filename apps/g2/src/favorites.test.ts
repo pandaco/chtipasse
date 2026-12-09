@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { commandArgs, DEMO_FAVORITES, favoritePictogram, parseFavorites, pictogramOf, summaryOf } from './favorites.ts'
+import {
+  commandArgs,
+  DEMO_FAVORITES,
+  favoritePictogram,
+  nameProblem,
+  parseFavorites,
+  phraseOf,
+  pictogramOf,
+  serializeFavorites,
+  summaryOf,
+} from './favorites.ts'
 
 describe('pictogramOf', () => {
   it('takes the transport mode of the search', () => {
@@ -44,5 +54,25 @@ describe('favorites', () => {
     expect(parseFavorites('[{"name":"A","commands":["bus 10"]},{"name":"B","commands":[]},{"name":3}]')).toEqual([
       { name: 'A', commands: ['bus 10'] },
     ])
+  })
+})
+
+describe('phone page helpers', () => {
+  it('saves an empty list as empty, not as the demo', () => {
+    expect(parseFavorites(serializeFavorites([]))).toEqual([])
+    const one = [{ name: 'Travail', commands: ['tram croise laroche vers roubaix'] }]
+    expect(parseFavorites(serializeFavorites(one))).toEqual(one)
+  })
+
+  it('writes options back as words the proposals understand', () => {
+    expect(phraseOf('velo rihour --prendre')).toBe('velo rihour pour prendre')
+    expect(phraseOf('velo gare --deposer')).toBe('velo gare pour déposer')
+    expect(phraseOf('bus 10 marais -d lille')).toBe('bus 10 marais vers lille')
+  })
+
+  it('refuses blank and duplicate names, whatever the case', () => {
+    expect(nameProblem('  ', [])).toBe('blank')
+    expect(nameProblem('travail ', ['Travail'])).toBe('taken')
+    expect(nameProblem('Maison', ['Travail'])).toBeNull()
   })
 })

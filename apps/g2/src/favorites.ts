@@ -73,3 +73,29 @@ export function parseFavorites(stored: string | null | undefined): Favorite[] {
     return DEMO_FAVORITES
   }
 }
+
+/** What the phone page saves: an empty list stays empty, it no longer means the demo */
+export function serializeFavorites(favorites: Favorite[]): string {
+  return JSON.stringify(favorites.map(({ name, commands }) => ({ name, commands })))
+}
+
+/** A kept command written back as the sentence the proposals build, to edit it with them */
+export function phraseOf(command: string): string {
+  return command
+    .trim()
+    .split(/\s+/)
+    .map((word) => {
+      if (word === '--prendre') return 'pour prendre'
+      if (word === '--deposer' || word === '--déposer') return 'pour déposer'
+      if (word === '-d' || word === '--direction' || word === '--vers') return 'vers'
+      return word
+    })
+    .join(' ')
+}
+
+/** Why a name cannot name a favorite among the others, or null when it can */
+export function nameProblem(name: string, others: string[]): 'blank' | 'taken' | null {
+  const wanted = name.trim().toLowerCase()
+  if (!wanted) return 'blank'
+  return others.some((other) => other.trim().toLowerCase() === wanted) ? 'taken' : null
+}

@@ -1,0 +1,225 @@
+/* Phone page, in the Even app's own look (Even Hub design tokens), light and dark */
+:root {
+  --color-text: #232323;
+  --color-text-dim: #7b7b7b;
+  --color-bg: #ffffff;
+  --color-surface: #eeeeee;
+  --color-input-bg: rgba(35, 35, 35, 0.08);
+  --color-accent: #fef991;
+  --color-danger: #c4352b;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-text: #ffffff;
+    --color-text-dim: #8a8a8a;
+    --color-bg: #111111;
+    --color-surface: #1a1a1a;
+    --color-input-bg: rgba(255, 255, 255, 0.08);
+    --color-danger: #ff6b5f;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px 20px calc(32px + env(safe-area-inset-bottom));
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 400 16px/1.4 'FK Grotesk Neue', system-ui, sans-serif;
+  letter-spacing: -0.01em;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1 {
+  margin: 8px 0 4px;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+input {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-input-bg);
+  color: var(--color-text);
+  /* 16 px at least: smaller text makes the phone zoom in on focus */
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.caption {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--color-text-dim);
+}
+
+.note {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--color-accent);
+  color: #232323;
+  font-size: 13px;
+}
+
+.label {
+  display: block;
+  margin: 24px 0 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-dim);
+}
+
+.cards,
+.proposals {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+
+.card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  text-align: left;
+}
+
+.pictogram {
+  flex: none;
+  width: 32px;
+  font-size: 24px;
+  text-align: center;
+}
+
+.card-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.card-title {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.card-title.small {
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.card-caption {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--color-text-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.order {
+  display: flex;
+  flex-direction: column;
+}
+
+.icon {
+  min-width: 44px;
+  min-height: 36px;
+  font-size: 18px;
+  color: var(--color-text-dim);
+}
+
+.bar {
+  display: flex;
+  justify-content: space-between;
+  margin: -8px -8px 8px;
+}
+
+.link {
+  padding: 8px;
+  color: var(--color-text-dim);
+}
+
+.link.strong {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.primary,
+.secondary,
+.danger {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 24px;
+  font-weight: 500;
+}
+
+.primary {
+  background: var(--color-accent);
+  color: #232323;
+}
+
+.secondary {
+  background: var(--color-surface);
+}
+
+.danger {
+  margin-top: 32px;
+  color: var(--color-danger);
+}
+
+.error {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--color-danger);
+}
+
+.proposal {
+  width: 100%;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--color-surface);
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .card-main:hover,
+  .proposal:hover {
+    opacity: 0.7;
+  }
+}

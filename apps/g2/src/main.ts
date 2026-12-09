@@ -1,9 +1,12 @@
-// Chtipasse on the glasses: the home shows at once, the timetable loads behind it in the worker
+// Chtipasse: the glasses home shows at once, the timetable loads behind it in the worker, and the
+// phone page edits the favorites both read
 import { waitForEvenAppBridge } from '@evenrealities/even_hub_sdk'
 import { CoreClient } from './core/client.ts'
-import { FAVORITES_KEY, parseFavorites, type Favorite } from './favorites.ts'
+import { FAVORITES_KEY, parseFavorites, serializeFavorites, type Favorite } from './favorites.ts'
 import { GlassesApp, type Navigation } from './glasses/app.ts'
 import { detectLang, strings } from './i18n.ts'
+import { PhonePage } from './phone/page.ts'
+import { phoneStrings } from './phone/strings.ts'
 
 declare global {
   interface Window {
@@ -14,11 +17,7 @@ declare global {
   }
 }
 
-const log = document.getElementById('log')!
-const say = (line: string) => {
-  console.log(line)
-  log.textContent += `${line}\n`
-}
+const say = (line: string) => console.log(line)
 
 // The host may hand the snapshot back before the app is ready: keep it until then
 let app: GlassesApp | undefined
@@ -36,8 +35,10 @@ window.__restoreState = (snapshot) => {
 }
 
 const bridge = await waitForEvenAppBridge()
-const t = strings[detectLang(navigator.language)]
-let favorites: Favorite[] = parseFavorites(await bridge.getLocalStorage(FAVORITES_KEY))
+const lang = detectLang(navigator.language)
+const t = strings[lang]
+const stored = await bridge.getLocalStorage(FAVORITES_KEY)
+let favorites: Favorite[] = parseFavorites(stored)
 
 const core = new CoreClient()
 const timetable = core.prepare().then(
@@ -54,7 +55,10 @@ app = new GlassesApp(bridge, core, timetable, () => favorites, t)
 await app.start(restored)
 say(`${favorites.length} favorites`)
 
-// The phone page (step 4) writes the favorites; reread them when the user comes back here
-window.addEventListener('focus', async () => {
-  favorites = parseFavorites(await bridge.getLocalStorage(FAVORITES_KEY))
+// The phone page shares this page with the glasses: a saved change shows on them at once
+const phone = new PhonePage(document.getElementById('phone')!, favorites, !stored, core, phoneStrings[lang], async (edited) => {
+  favorites = edited
+  if (!(await bridge.setLocalStorage(FAVORITES_KEY, serializeFavorites(edited)))) say('favorites not saved')
+  await app?.favoritesChanged()
 })
+phone.render()

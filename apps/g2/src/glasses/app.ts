@@ -68,6 +68,12 @@ export class GlassesApp {
     else await this.showHome()
   }
 
+  /** Favorites edited on the phone: the home shows them, an answer whose favorite is gone goes home */
+  async favoritesChanged(): Promise<void> {
+    if (this.nav.view === 'home') await this.showHome()
+    else if (this.nav.view === 'answer' && !this.favorites()[this.nav.favorite]) await this.showHome()
+  }
+
   // Pages ----------------------------------------------------------------------------------
 
   private async show(page: Page): Promise<number> {
