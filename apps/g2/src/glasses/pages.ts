@@ -4,6 +4,7 @@ import type { ImageContainerProperty, ListContainerProperty, TextContainerProper
 import { favoritePictogram, summaryOf, type Favorite, type Pictogram } from '../favorites.ts'
 import type { Answer } from '../format.ts'
 import type { Strings } from '../i18n.ts'
+import { VERSION } from '../version.ts'
 import { PICTOGRAM_SIZE } from './pictograms.ts'
 import type { SearchEntry } from './search.ts'
 
@@ -100,7 +101,8 @@ export function homePage(favorites: Favorite[], selected: number, t: Strings): P
     ...(framed === null
       ? []
       : [{ ...text(HOME.frame.id, HOME.frame.name, 6, rowY(framed), 564, 62, ' '), borderWidth: 2, borderColor: 15, borderRadius: 8 }]),
-    text(HOME.header.id, HOME.header.name, 8, 0, 470, 36, t.favorites),
+    // The version beside the title: a new build shows at a glance
+    text(HOME.header.id, HOME.header.name, 8, 0, 470, 36, `${t.favorites}   v${VERSION}`),
     { ...text(HOME.pager.id, HOME.pager.name, 496, 0, 80, 36, pages > 1 ? `${page + 1}/${pages}` : ''), textColor: DIM },
     ...(rows.length > 0
       ? // The framed favorite at full brightness, the others behind it

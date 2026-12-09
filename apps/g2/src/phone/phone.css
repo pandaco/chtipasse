@@ -100,6 +100,11 @@ select {
   font-size: 13px;
 }
 
+.version {
+  margin: 32px 0 0;
+  text-align: center;
+}
+
 .label {
   display: block;
   margin: 24px 0 8px;

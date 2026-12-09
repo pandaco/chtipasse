@@ -4,6 +4,7 @@ import type { CoreClient } from '../core/client.ts'
 import type { Suggestions } from '../core/protocol.ts'
 import { favoritePictogram, nameProblem, phraseOf, summaryOf, type Favorite, type Pictogram } from '../favorites.ts'
 import type { LangChoice } from '../i18n.ts'
+import { VERSION } from '../version.ts'
 import type { PhoneStrings } from './strings.ts'
 import { applyTheme, type ThemeChoice } from './theme.ts'
 
@@ -128,6 +129,7 @@ export class PhonePage {
       h('button', { className: 'primary', onclick: () => this.go({ kind: 'favorite', draft: { index: null, name: '', commands: [] } }) }, t.addFavorite),
       this.languagePicker(),
       this.themePicker(),
+      h('p', { className: 'caption version' }, `Chtipasse ${VERSION}`),
     )
   }
 
