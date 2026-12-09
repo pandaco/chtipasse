@@ -12,7 +12,7 @@ import veloHorsService from '../../../libs/contract/expected/json-velo-hors-serv
 import veloPlusieurs from '../../../libs/contract/expected/json-velo-plusieurs.txt?raw'
 import veloPrendre from '../../../libs/contract/expected/json-velo-prendre.txt?raw'
 import { parseResponse, type NearbyResponse, type StopDeparturesResponse } from './core/responses.ts'
-import { BODY_LINES, clip, departureTime, formatAnswer, formatNearby } from './format.ts'
+import { BODY_LINES, clip, departureTime, formatAnswer, formatNearby, recapLines, recapPages } from './format.ts'
 import { strings } from './i18n.ts'
 
 const fr = strings.fr
@@ -132,5 +132,33 @@ describe('clip', () => {
   it('cuts long names with an ellipsis', () => {
     expect(clip('Lille Chu - Centre Oscar Lambret', 12)).toBe('Lille Chu -…')
     expect(clip('Rihour', 12)).toBe('Rihour')
+  })
+})
+
+const group = (n: number, name: string) => Array.from({ length: n }, (_, i) => `${name}${i}`)
+
+describe('favorite recap', () => {
+  it('gives one line a direction: line, stop, where it goes, the next two departures', () => {
+    const lines = recapLines(answer(tram), 'tram croise laroche', fr)
+    expect(lines.length).toBeGreaterThan(0)
+    for (const line of lines) expect(line).toMatch(/^Tram .+ → .+ {3}.+ [●○]/)
+  })
+
+  it('gives one line a V-Lille station, and a short line for an error', () => {
+    expect(recapLines(answer(veloPrendre), 'velo rihour --prendre', fr)).toEqual([
+      expect.stringMatching(/^V'Lille Rihour {3}\d+ vélos? · \d+ places?$/),
+    ])
+    expect(recapLines(answer(erreurArret), 'bus 10 zzz', en)).toEqual(['bus 10 zzz   Unknown stop'])
+  })
+
+  it('fills pages of the body height without cutting a search in two', () => {
+    const pages = recapPages([group(2, 'a'), group(3, 'b'), group(3, 'c'), group(1, 'd')])
+    expect(pages).toEqual(['a0\na1\nb0\nb1\nb2', 'c0\nc1\nc2\nd0'])
+    expect(recapPages([])).toEqual([''])
+    expect(recapPages([group(1, 'a'), group(9, 'x')]).map((p) => p.split('\n'))).toEqual([
+      ['a0'],
+      group(7, 'x'),
+      ['x7', 'x8'],
+    ])
   })
 })

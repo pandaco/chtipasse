@@ -57,7 +57,7 @@ function fit(lines: string[], max = BODY_LINES): string {
   return (lines.length <= max ? lines : [...lines.slice(0, max - 1), '…']).join('\n')
 }
 
-function timesNote(warnings: Warning[], t: Strings): string {
+export function timesNote(warnings: Warning[], t: Strings): string {
   if (warnings.some((w) => w.code === 'realtime_unavailable')) return `${SCHEDULED} ${t.scheduledOnly}`
   if (warnings.some((w) => w.code === 'gtfs_stale')) return t.staleTimetable
   return `${REALTIME} ${t.realtime}   ${SCHEDULED} ${t.scheduled}`
@@ -206,6 +206,59 @@ function error(r: ErrorResponse, t: Strings): Answer {
     body: fit(english ? [] : [r.message]),
     note: r.details.suggestions?.length ? clip(r.details.suggestions.join(', '), 44) : '',
   }
+}
+
+// Favorite recap -----------------------------------------------------------------------------
+
+const recapTimes = (next: Direction['departures'], t: Strings) =>
+  next.slice(0, 2).map((dep) => departureTime(dep, t)).join('   ') || t.noDeparture
+
+const recapDirection = (label: string, stop: string, d: Direction, t: Strings) =>
+  `${label} ${clip(stop, 12)} → ${clip(d.headsign, 12)}   ${recapTimes(d.departures, t)}`
+
+/**
+ * One line a direction (or a station) for one search of a favorite, to see all of them at a glance:
+ * the line, the stop, where it goes and the next two departures
+ */
+export function recapLines(response: ChtiResponse, command: string, t: Strings): string[] {
+  switch (response.type) {
+    case 'departures':
+      return response.stops.flatMap((s) => s.directions.map((d) => recapDirection(response.line.label, s.name, d, t)))
+    case 'stop_departures':
+      return response.lines.flatMap((l) => l.directions.map((d) => recapDirection(l.line.label, response.stop.name, d, t)))
+    case 'bike_stations':
+      return response.stations.map((s) => `V'Lille ${clip(s.name, 18)}   ${availability(s, response.mode, t)}`)
+    case 'stops':
+      return [`${response.line.label}   ${t.noDeparture}`]
+    case 'nearby':
+      return []
+    case 'error':
+      return [`${clip(command, 20)}   ${clip(t.errors[response.code] ?? response.message, 26)}`]
+  }
+}
+
+/**
+ * The searches' lines in pages of the body's height: a search is never cut between two pages,
+ * unless it is longer than a page by itself, then it starts a page and goes on over the next ones
+ */
+export function recapPages(groups: string[][], max = BODY_LINES): string[] {
+  const pages: string[][] = []
+  let page: string[] = []
+  for (const group of groups) {
+    if (page.length > 0 && page.length + Math.min(group.length, max) > max) {
+      pages.push(page)
+      page = []
+    }
+    for (const line of group) {
+      if (page.length === max) {
+        pages.push(page)
+        page = []
+      }
+      page.push(line)
+    }
+  }
+  if (page.length > 0 || pages.length === 0) pages.push(page)
+  return pages.map((p) => p.join('\n'))
 }
 
 /** Glasses text for any core answer */

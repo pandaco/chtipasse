@@ -1,6 +1,6 @@
 // Glasses navigation: home list → answer (refreshed every 30 s) → back with a double tap.
-// An answer shows a favorite's searches, Nearby's modes, or a search browsed step by step in a
-// list; swipes move the home selection, or go to the next search or mode.
+// An answer shows a favorite's searches at a glance, Nearby's kinds of transport, or a search browsed
+// step by step in a list; swipes move the home selection, or turn the answer's pages.
 import {
   AppLocationAccuracy,
   CreateStartUpPageContainer,
@@ -17,9 +17,9 @@ import {
 } from '@evenrealities/even_hub_sdk'
 import type { CoreClient } from '../core/client.ts'
 import type { Suggestions } from '../core/protocol.ts'
-import { parseResponse, type ChtiResponse, type Direction, type NearbyResponse } from '../core/responses.ts'
-import { commandArgs, type Favorite } from '../favorites.ts'
-import { formatAnswer, formatNearby, type Answer } from '../format.ts'
+import { parseResponse, type ChtiResponse, type Direction, type NearbyResponse, type Warning } from '../core/responses.ts'
+import { commandArgs, favoritePictogram, type Favorite } from '../favorites.ts'
+import { formatAnswer, formatNearby, recapLines, recapPages, timesNote, type Answer } from '../format.ts'
 import type { Strings } from '../i18n.ts'
 import {
   NEARBY_ENTRIES,
@@ -94,6 +94,9 @@ export class GlassesApp {
   /** Last position the phone gave, and when: reused while fresh, or when a new one does not come in time */
   private lastPosition: Position | null = null
   private lastPositionAt = 0
+  /** A favorite's searches at a glance, page by page, and their legend: swipes turn the pages without asking again */
+  private recap: string[] = []
+  private recapNote = ''
   /** Once the timetable is there, search steps follow each other without a loading page between */
   private timetableReady = false
 
@@ -206,6 +209,7 @@ export class GlassesApp {
       this.nav.source = 'favorite'
       this.nav.favorite = item.index
       this.nav.position = 0
+      this.recap = []
       await this.openAnswer()
     } else if (item?.kind === 'nearby') {
       this.nav.source = 'nearby'
@@ -305,7 +309,7 @@ export class GlassesApp {
   private positionCount(): number {
     switch (this.nav.source) {
       case 'favorite':
-        return this.currentFavorite()?.commands.length ?? 0
+        return Math.max(1, this.recap.length)
       case 'nearby':
         return Math.max(1, this.nav.nearbyOrder?.length ?? 1)
       case 'search':
@@ -313,11 +317,11 @@ export class GlassesApp {
     }
   }
 
-  /** The favorite's command shown, the browsed search's, or null; Nearby's is made from the position */
+  /** The browsed search's command, or null when there is nothing to show; a favorite runs all of its own */
   private currentCommand(): string | null {
     switch (this.nav.source) {
       case 'favorite':
-        return this.currentFavorite()?.commands[this.nav.position] ?? null
+        return this.currentFavorite() ? '' : null
       case 'nearby':
         return ''
       case 'search':
@@ -394,6 +398,7 @@ export class GlassesApp {
     if (this.currentCommand() === null) return
     let answer: Answer
     try {
+      if (this.nav.source === 'favorite') return await this.refreshRecap(generation)
       const args = await this.currentArgs()
       if (args === null) {
         answer = { pictogram: null, title: this.t.noPosition, subtitle: '', body: this.t.noPositionHelp, note: '' }
@@ -414,6 +419,46 @@ export class GlassesApp {
       answer = { pictogram: null, title: this.t.loadingFailed, subtitle: '', body: String(error), note: '' }
     }
     if (generation !== this.generation || this.nav.view !== 'answer') return
+    await this.render(answer)
+  }
+
+  /** Every search of the favorite, one after the other, gathered in pages */
+  private async refreshRecap(generation: number): Promise<void> {
+    const favorite = this.currentFavorite()
+    if (!favorite) return
+    await this.timetable
+    const groups: string[][] = []
+    const warnings: Warning[] = []
+    let timed = false
+    for (const command of favorite.commands) {
+      const response = await this.runCore(commandArgs(command))
+      if (response.type === 'departures' || response.type === 'stop_departures') {
+        timed = true
+        warnings.push(...response.warnings)
+      }
+      groups.push(recapLines(response, command, this.t))
+    }
+    if (generation !== this.generation || this.nav.view !== 'answer') return
+    this.recap = recapPages(groups)
+    // The departures' legend, only when there are departures: V'Lille has none
+    this.recapNote = timed ? timesNote(warnings, this.t) : ''
+    this.nav.position = Math.min(this.nav.position, this.recap.length - 1)
+    await this.render(this.recapAnswer())
+  }
+
+  private recapAnswer(): Answer {
+    const favorite = this.currentFavorite()
+    return {
+      pictogram: favorite ? favoritePictogram(favorite) : null,
+      title: favorite?.name ?? '',
+      subtitle: '',
+      body: this.recap[this.nav.position] ?? '',
+      note: this.recapNote,
+    }
+  }
+
+  /** Shows [answer]; the page is rebuilt only when its layout changes */
+  private async render(answer: Answer): Promise<void> {
     const position = { index: this.nav.position, count: this.positionCount() }
     if (this.shownAnswer && this.shownAnswer.pictogram === answer.pictogram) {
       const c = answerContents(answer, position)
@@ -452,6 +497,8 @@ export class GlassesApp {
     const next = this.nav.position + step
     if (next < 0 || next >= this.positionCount()) return
     this.nav.position = next
+    // A favorite's pages are all there already: only the text changes
+    if (this.nav.source === 'favorite' && this.recap.length > 0) return this.render(this.recapAnswer())
     await this.openAnswer()
   }
 
