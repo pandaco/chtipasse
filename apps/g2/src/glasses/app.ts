@@ -24,7 +24,6 @@ import {
   homeContents,
   homeItems,
   homePage,
-  homePageOf,
   messagePage,
   type Page,
 } from './pages.ts'
@@ -118,13 +117,12 @@ export class GlassesApp {
     const count = homeItems(favorites).length
     const next = Math.max(0, Math.min(count - 1, this.nav.selected + step))
     if (next === this.nav.selected) return
-    const pageBefore = homePageOf(favorites, this.nav.selected)
+    const before = homeContents(favorites, this.nav.selected, this.t)
     this.nav.selected = next
-    if (homePageOf(favorites, next) !== pageBefore) return this.showHome()
-    // Same page: only the marks move, without the flicker of a rebuild
-    const { rows, footer } = homeContents(favorites, next, this.t)
-    for (const [i, content] of rows.entries()) await this.upgrade(HOME.row(i).id, HOME.row(i).name, content)
-    await this.upgrade(HOME.footer.id, HOME.footer.name, footer)
+    const after = homeContents(favorites, next, this.t)
+    // Moving the frame needs a rebuild; between Nearby and Search only the footer marks change
+    if (after.page !== before.page || after.framed !== before.framed) return this.showHome()
+    await this.upgrade(HOME.footer.id, HOME.footer.name, after.footer)
   }
 
   private async openSelection(): Promise<void> {

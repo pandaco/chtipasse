@@ -64,37 +64,45 @@ export const HOME = {
   row: (i: number) => ({ id: 4 + i, name: `row${i}` }),
   icon: (i: number) => ({ id: 7 + i, name: `icon${i}` }),
   footer: { id: 10, name: 'footer' },
+  frame: { id: 11, name: 'frame' },
 }
+
+const ROW_TOP = 40
+const ROW_PITCH = 64
+const rowY = (i: number) => ROW_TOP + i * ROW_PITCH
 
 /** Contents of the home texts that follow the selection: rows and footer */
 export function homeContents(favorites: Favorite[], selected: number, t: Strings) {
   const page = homePageOf(favorites, selected)
   const first = page * ROWS_PER_PAGE
-  const rows = favorites.slice(first, first + ROWS_PER_PAGE).map((f, i) => {
-    const mark = first + i === selected ? `${SELECTED} ` : ''
-    return `${mark}${f.name}\n${summaryOf(f)}`
-  })
+  const rows = favorites.slice(first, first + ROWS_PER_PAGE).map((f) => `${f.name}\n${summaryOf(f)}`)
   const mark = (index: number) => (index === selected ? SELECTED : ITEM)
   const n = favorites.length
   const footer = `${mark(n)} ${t.nearby}          ${mark(n + 1)} ${t.search}`
-  return { page, rows, footer }
+  // The selected favorite is framed; Nearby and Search keep their marks in the footer
+  const framed = selected - first < rows.length ? selected - first : null
+  return { page, rows, footer, framed }
 }
 
 export function homePage(favorites: Favorite[], selected: number, t: Strings): Page {
-  const { page, rows, footer } = homeContents(favorites, selected, t)
+  const { page, rows, footer, framed } = homeContents(favorites, selected, t)
   const pages = Math.max(1, Math.ceil(favorites.length / ROWS_PER_PAGE))
   const texts = [
     eventLayer(),
+    // Behind the row it frames: a border can only change with a rebuild
+    ...(framed === null
+      ? []
+      : [{ ...text(HOME.frame.id, HOME.frame.name, 6, rowY(framed), 564, 62, ' '), borderWidth: 2, borderColor: 15, borderRadius: 8 }]),
     text(HOME.header.id, HOME.header.name, 8, 0, 470, 36, t.favorites),
     text(HOME.pager.id, HOME.pager.name, 496, 0, 80, 36, pages > 1 ? `${page + 1}/${pages}` : ''),
     ...(rows.length > 0
-      ? rows.map((content, i) => text(HOME.row(i).id, HOME.row(i).name, 64, 40 + i * 64, 512, 62, content))
+      ? rows.map((content, i) => text(HOME.row(i).id, HOME.row(i).name, 66, rowY(i), 500, 62, content))
       : [text(HOME.row(0).id, HOME.row(0).name, 16, 40, 560, 62, t.noFavorites)]),
     text(HOME.footer.id, HOME.footer.name, 8, 240, 568, 44, footer),
   ]
   const first = page * ROWS_PER_PAGE
   const images = favorites.slice(first, first + ROWS_PER_PAGE).map((f, i) => ({
-    container: image(HOME.icon(i).id, HOME.icon(i).name, 14, 50 + i * 64),
+    container: image(HOME.icon(i).id, HOME.icon(i).name, 18, rowY(i) + 11),
     pictogram: favoritePictogram(f),
   }))
   return { texts, images }
