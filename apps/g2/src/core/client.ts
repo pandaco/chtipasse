@@ -38,6 +38,11 @@ export class CoreClient {
     return (await this.send({ id: this.nextId++, kind: 'suggest', input })).result as Suggestions
   }
 
+  /** Proposals for a search browsed on the glasses: every line, stop and station (needs the timetable) */
+  async browse(input: string): Promise<Suggestions> {
+    return (await this.send({ id: this.nextId++, kind: 'browse', input })).result as Suggestions
+  }
+
   /** The command to keep for a favorite's question, or why it cannot be kept */
   async favoriteCommand(text: string): Promise<FavoriteCommand> {
     return (await this.send({ id: this.nextId++, kind: 'favoriteCommand', text })).result as FavoriteCommand

@@ -104,6 +104,16 @@ fun suggestFavorite(input: String): WebSuggestions {
     return WebSuggestions(suggestions.step, suggestions.items.map { WebSuggestion(it.label, it.text) }.toTypedArray())
 }
 
+/**
+ * Proposals for a search made without a keyboard, on the glasses: every line, stop and station is
+ * listed, and « à proximité » is left out (it has its own entry there)
+ */
+@JsExport
+fun browseQuery(input: String): WebSuggestions {
+    val suggestions = suggestQuery.execute(input, nearby = false, limit = Int.MAX_VALUE)
+    return WebSuggestions(suggestions.step, suggestions.items.map { WebSuggestion(it.label, it.text) }.toTypedArray())
+}
+
 /** The command to keep for a favorite's question, or why it cannot be kept */
 @JsExport
 class FavoriteCommand(val command: String?, val error: String?)

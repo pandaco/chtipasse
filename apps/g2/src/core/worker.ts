@@ -1,7 +1,7 @@
 // Runs the Kotlin core off the main thread: its ports are synchronous (ADR 0002), and only a
 // worker allows the synchronous downloads they rely on (ADR 0003)
-import { favoriteCommand, prepareTimetable, runChti, suggestFavorite } from '@chtipasse/core'
-import type { CoreRequest, CoreResponse, CoreResult, FavoriteCommand } from './protocol.ts'
+import { browseQuery, favoriteCommand, prepareTimetable, runChti, suggestFavorite, type WebSuggestions } from '@chtipasse/core'
+import type { CoreRequest, CoreResponse, CoreResult, FavoriteCommand, Suggestions } from './protocol.ts'
 
 self.addEventListener('message', (event: MessageEvent<CoreRequest>) => {
   const request = event.data
@@ -25,13 +25,17 @@ function handle(request: CoreRequest): CoreResult {
       const run = runChti(request.args)
       return { exit: run.exit, out: run.out, err: run.err }
     }
-    case 'suggest': {
-      const suggestions = suggestFavorite(request.input)
-      return { step: suggestions.step, items: suggestions.items.map((i) => ({ label: i.label, text: i.text })) }
-    }
+    case 'suggest':
+      return plainSuggestions(suggestFavorite(request.input))
+    case 'browse':
+      return plainSuggestions(browseQuery(request.input))
     case 'favoriteCommand': {
       const result = favoriteCommand(request.text)
       return (result.command == null ? { error: result.error } : { command: result.command }) as FavoriteCommand
     }
   }
+}
+
+function plainSuggestions(suggestions: WebSuggestions): Suggestions {
+  return { step: suggestions.step, items: suggestions.items.map((i) => ({ label: i.label, text: i.text })) }
 }
