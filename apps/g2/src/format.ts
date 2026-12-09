@@ -129,24 +129,72 @@ function bikeStations(r: BikeStationsResponse, t: Strings): Answer {
   return { pictogram, title: "V'Lille", subtitle: r.query, body: fit(lines), note: '' }
 }
 
+/** What Nearby shows: stops and stations within a short walk, nothing farther */
+export const NEARBY_REACH_M = 1000
+
 function distance(meters: number): string {
   return meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`
 }
 
-function nearby(r: NearbyResponse, t: Strings): Answer {
-  const stopLines = r.stops.map(
-    (s) => `${clip(s.name, 22)}  ${distance(s.distance_m)}  ${s.lines.map((l) => l.name).join(' ')}`,
-  )
-  const bikeLines = r.bike_stations.map(
-    (s) => `V'Lille ${clip(s.name, 18)}  ${distance(s.distance_m ?? 0)}  ${availability(s, 'all', t)}`,
-  )
-  return {
-    pictogram: r.mode === 'bike' ? 'bike' : r.mode === 'all' ? null : r.mode,
-    title: t.nearby,
-    subtitle: '',
-    body: fit([...stopLines, ...bikeLines]),
-    note: '',
+/** Whole blocks, a blank line between them, as many as the body holds */
+function blocks(entries: string[][], max = BODY_LINES): string {
+  const lines: string[] = []
+  for (const entry of entries) {
+    const next = lines.length === 0 ? entry : ['', ...entry]
+    if (lines.length + next.length > max) break
+    lines.push(...next)
   }
+  return lines.length === 0 && entries[0] ? fit(entries[0], max) : lines.join('\n')
+}
+
+/**
+ * The stops and stations around: one kind of transport shows each stop with each of its lines of
+ * that kind and the next departures of every direction ([departuresOf] gives them); every kind at
+ * once keeps one line a stop.
+ */
+export function formatNearby(
+  r: NearbyResponse,
+  departuresOf: (stopId: string, lineId: string) => Direction[] | undefined,
+  t: Strings,
+): Answer {
+  const pictogram = r.mode === 'bike' ? 'bike' : r.mode === 'all' ? null : r.mode
+  let body: string
+  if (r.mode === 'all') {
+    const stopLines = r.stops.map(
+      (s) => `${clip(s.name, 22)}  ${distance(s.distance_m)}  ${s.lines.map((l) => l.name).join(' ')}`,
+    )
+    const bikeLines = r.bike_stations.map(
+      (s) => `V'Lille ${clip(s.name, 18)}  ${distance(s.distance_m ?? 0)}  ${availability(s, 'all', t)}`,
+    )
+    body = fit([...stopLines, ...bikeLines])
+  } else if (r.mode === 'bike') {
+    // Where to take a bike, and where to leave it after: every station within walking reach, one a line
+    const near = r.bike_stations.filter((s) => (s.distance_m ?? 0) <= NEARBY_REACH_M)
+    body = fit(
+      near.map(
+        (s) => `${clip(s.name, 18)}  ${distance(s.distance_m ?? 0)}   ${availability(s, 'all', t)}`,
+      ),
+    )
+  } else {
+    const mode = r.mode
+    body = blocks(
+      r.stops.filter((stop) => stop.distance_m <= NEARBY_REACH_M).flatMap((stop) => {
+        const lines = stop.lines.filter((l) => l.mode === mode)
+        return lines.map((line) => {
+          const directions = departuresOf(stop.id, line.id) ?? []
+          const header = `${clip(stop.name, 24)} · ${line.label}   ${distance(stop.distance_m)}`
+          return [
+            header,
+            ...directions.map((d) => {
+              const times = d.departures.slice(0, 2).map((dep) => departureTime(dep, t))
+              return `   → ${clip(d.headsign, 18)}   ${times.join('   ') || t.noDeparture}`
+            }),
+          ]
+        })
+      }),
+    )
+  }
+  return { pictogram, title: t.nearby, subtitle: '', body: body || t.nothingNear, note: '' }
 }
 
 function error(r: ErrorResponse, t: Strings): Answer {
@@ -172,7 +220,7 @@ export function formatAnswer(response: ChtiResponse, t: Strings): Answer {
     case 'bike_stations':
       return bikeStations(response, t)
     case 'nearby':
-      return nearby(response, t)
+      return formatNearby(response, () => undefined, t)
     case 'error':
       return error(response, t)
   }

@@ -9,6 +9,8 @@ export interface Strings {
   search: string
   noFavorites: string
   loadingTimetable: string
+  /** While an answer is on its way: departures, bikes or stops around */
+  searching: string
   loadingFailed: string
   /** Search list: the item that runs the search typed so far, and the ones that turn the pages */
   showDepartures: string
@@ -19,6 +21,8 @@ export interface Strings {
   locating: string
   noPosition: string
   noPositionHelp: string
+  /** Nearby: no stop nor station within a kilometre */
+  nothingNear: string
   nearbyModes: string[]
   /** The core's question steps (« Quel arrêt ? »…), translated when the core's French is not wanted */
   steps: Record<string, string>
@@ -46,6 +50,7 @@ const fr: Strings = {
   search: 'Chercher',
   noFavorites: 'Ajoutez vos favoris\nsur la page du téléphone',
   loadingTimetable: 'Chargement des horaires…',
+  searching: 'Recherche…',
   loadingFailed: 'Horaires indisponibles',
   showDepartures: 'Voir les passages',
   more: 'Suite…',
@@ -54,7 +59,8 @@ const fr: Strings = {
   locating: 'Recherche de la position…',
   noPosition: 'Position indisponible',
   noPositionHelp: "Autorisez la localisation\npour Chtipasse dans l'appli Even",
-  nearbyModes: ['Tout', 'Bus', 'Tram', 'Métro', "V'Lille"],
+  nothingNear: 'Rien à moins d’1 km',
+  nearbyModes: ['Bus', 'Tram', 'Métro', "V'Lille"],
   // The app says « vous »: the core's first step says « tu »
   steps: { 'Que cherches-tu ?': 'Que cherchez-vous ?' },
   realtime: 'temps réel',
@@ -79,6 +85,7 @@ const en: Strings = {
   search: 'Search',
   noFavorites: 'Add your favorites\non the phone page',
   loadingTimetable: 'Loading timetable…',
+  searching: 'Searching…',
   loadingFailed: 'Timetable unavailable',
   showDepartures: 'Show departures',
   more: 'More…',
@@ -87,7 +94,8 @@ const en: Strings = {
   locating: 'Finding your position…',
   noPosition: 'Position unavailable',
   noPositionHelp: 'Allow location access\nfor Chtipasse in the Even app',
-  nearbyModes: ['All', 'Bus', 'Tram', 'Metro', "V'Lille"],
+  nothingNear: 'Nothing within 1 km',
+  nearbyModes: ['Bus', 'Tram', 'Metro', "V'Lille"],
   steps: {
     'Que cherches-tu ?': 'What are you looking for?',
     'Quelle ligne ?': 'Which line?',
@@ -137,3 +145,4 @@ export const strings: Record<Lang, Strings> = { fr, en }
 export function detectLang(locale: string | undefined): Lang {
   return locale?.toLowerCase().startsWith('fr') ? 'fr' : 'en'
 }
+

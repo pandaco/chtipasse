@@ -11,8 +11,8 @@ import tram from '../../../libs/contract/expected/json-tram-temps-reel.txt?raw'
 import veloHorsService from '../../../libs/contract/expected/json-velo-hors-service.txt?raw'
 import veloPlusieurs from '../../../libs/contract/expected/json-velo-plusieurs.txt?raw'
 import veloPrendre from '../../../libs/contract/expected/json-velo-prendre.txt?raw'
-import { parseResponse } from './core/responses.ts'
-import { BODY_LINES, clip, departureTime, formatAnswer } from './format.ts'
+import { parseResponse, type NearbyResponse, type StopDeparturesResponse } from './core/responses.ts'
+import { BODY_LINES, clip, departureTime, formatAnswer, formatNearby } from './format.ts'
 import { strings } from './i18n.ts'
 
 const fr = strings.fr
@@ -90,6 +90,31 @@ describe('formatAnswer', () => {
     const a = formatAnswer(answer(autour), fr)
     expect(a.title).toBe('À proximité')
     expect(a.body.split('\n')[0]).toMatch(/\d+ m {2}\S/)
+  })
+
+  it('shows each nearby stop of a mode with its line and next departures, a blank line between', () => {
+    const all = answer(autour) as NearbyResponse
+    const flandres = all.stops[1]!
+    const tramOnly: NearbyResponse = { ...all, mode: 'tram', stops: [flandres, { ...flandres, id: 'other' }] }
+    const victoire = (answer(arret) as StopDeparturesResponse).lines[0]!.directions
+    const a = formatNearby(tramOnly, (stopId, lineId) => (stopId === flandres.id && lineId === '71' ? victoire : undefined), fr)
+    const lines = a.body.split('\n')
+    expect(a.pictogram).toBe('tram')
+    expect(lines[0]).toMatch(/^Gare Lille Flandres · Tram {3}\d+ m$/)
+    expect(lines[1]).toMatch(/^ {3}→ .+ {3}.+ [●○]/)
+    expect(lines).toContain('')
+    expect(lines.at(-1)).toMatch(/^Gare Lille Flandres · Tram/)
+    expect(lines.length).toBeLessThanOrEqual(BODY_LINES)
+  })
+
+  it('shows the V-Lille stations within a kilometre only, one a line with bikes and docks', () => {
+    const all = answer(autour) as NearbyResponse
+    const [near] = all.bike_stations
+    const far = { ...near!, name: 'Loin', distance_m: 1500 }
+    const lines = formatNearby({ ...all, mode: 'bike', stops: [], bike_stations: [near!, far] }, () => undefined, fr).body.split('\n')
+    expect(lines).toEqual([expect.stringMatching(/^Rihour {2}\d+ m {3}\d+ vélos? · \d+ places?$/)])
+    const alone = formatNearby({ ...all, mode: 'bike', stops: [], bike_stations: [far] }, () => undefined, fr).body
+    expect(alone).toBe('Rien à moins d’1 km')
   })
 
   it('shows the core message in French, a short line from the code in English', () => {

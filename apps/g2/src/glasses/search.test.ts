@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { strings } from '../i18n.ts'
-import { nearbyArgs } from './nearby.ts'
+import { lineStopArgs, nearbyArgs, nearbyOrder } from './nearby.ts'
+import type { Line, NearbyResponse } from '../core/responses.ts'
 import { endsQuestion, LIST_MAX, listLabel, pageSize, searchEntries, stepTitle } from './search.ts'
 
 const t = strings.fr
@@ -64,10 +65,38 @@ describe('search steps', () => {
   })
 })
 
+const line = (mode: Line['mode'], name: string): Line => ({ id: name, name, mode, label: name })
+
 describe('nearbyArgs', () => {
-  it('asks the core around the position, for every mode or one', () => {
+  it('asks the core around the position, one mode at a time', () => {
     const here = { latitude: 50.636612, longitude: 3.063014 }
-    expect(nearbyArgs(0, here)).toEqual(['--json', 'autour', '50.63661', '3.06301'])
-    expect(nearbyArgs(4, here)).toEqual(['--json', 'autour', 'velo', '50.63661', '3.06301'])
+    expect(nearbyArgs('bus', here)).toEqual(['--json', 'autour', 'bus', '50.63661', '3.06301'])
+    expect(nearbyArgs('velo', here)).toEqual(['--json', 'autour', 'velo', '-n', '20', '50.63661', '3.06301'])
+  })
+
+  it('asks the departures of a line at a stop, so that stops of the same name all answer', () => {
+    expect(lineStopArgs(line('bus', '18'), 'Anatole France Métro')).toEqual([
+      '--json', 'bus', '18', 'Anatole', 'France', 'Métro', '-n', '2',
+    ])
+    expect(lineStopArgs(line('metro', 'M1'), 'Rihour')).toEqual(['--json', 'metro', '1', 'Rihour', '-n', '2'])
+    expect(lineStopArgs(line('tram', 'TRAM'), 'Gare Lille Flandres')).toEqual([
+      '--json', 'tram', 'Gare', 'Lille', 'Flandres', '-n', '2',
+    ])
+  })
+})
+
+const stop = (distance_m: number, mode: Line['mode']) => ({ id: `${distance_m}`, name: 's', distance_m, lines: [line(mode, mode)] })
+
+describe('nearbyOrder', () => {
+  it('keeps the kinds of transport within a kilometre, the one with the nearest stop or station first', () => {
+    const station = { id: 'v', name: 'v', capacity: 10, status: 'ok' as const, bikes: 1, docks: 9, age_minutes: 1, distance_m: 150 }
+    const r: NearbyResponse = {
+      type: 'nearby',
+      mode: 'all',
+      stops: [stop(80, 'bus'), stop(300, 'metro'), stop(4000, 'tram')],
+      bike_stations: [station],
+      warnings: [],
+    }
+    expect(nearbyOrder(r)).toEqual(['bus', 'velo', 'metro'])
   })
 })

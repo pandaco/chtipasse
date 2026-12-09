@@ -17,11 +17,20 @@ import {
 } from '@evenrealities/even_hub_sdk'
 import type { CoreClient } from '../core/client.ts'
 import type { Suggestions } from '../core/protocol.ts'
-import { parseResponse } from '../core/responses.ts'
+import { parseResponse, type ChtiResponse, type Direction, type NearbyResponse } from '../core/responses.ts'
 import { commandArgs, type Favorite } from '../favorites.ts'
-import { formatAnswer, type Answer } from '../format.ts'
+import { formatAnswer, formatNearby, type Answer } from '../format.ts'
 import type { Strings } from '../i18n.ts'
-import { NEARBY_MODES, nearbyArgs, type Position } from './nearby.ts'
+import {
+  NEARBY_ENTRIES,
+  NEARBY_MODES,
+  nearestArgs,
+  lineStopArgs,
+  nearbyArgs,
+  nearbyOrder,
+  type NearbyMode,
+  type Position,
+} from './nearby.ts'
 import {
   ANSWER,
   answerContents,
@@ -39,6 +48,8 @@ import { endsQuestion, searchEntries, stepTitle, type SearchEntry } from './sear
 
 export const REFRESH_MS = 30_000
 const LOCATION_TIMEOUT_MS = 10_000
+/** A position younger than this serves again: swiping through Nearby's modes does not ask anew */
+const POSITION_MAX_AGE_MS = 60_000
 
 /** What survives the phone going to the background */
 export interface Navigation {
@@ -55,6 +66,8 @@ export interface Navigation {
   queryPage: number
   /** The browsed search's command, once run */
   command: string
+  /** Nearby's kinds of transport within reach, the nearest first; null until the position is known */
+  nearbyOrder: NearbyMode[] | null
 }
 
 export class GlassesApp {
@@ -68,6 +81,7 @@ export class GlassesApp {
     queryBefore: [],
     queryPage: 0,
     command: '',
+    nearbyOrder: null,
   }
   private started = false
   /** Bumped on every page change, so late answers and images of a left page are dropped */
@@ -77,8 +91,9 @@ export class GlassesApp {
   private imageQueue: Promise<unknown> = Promise.resolve()
   /** The list shown while browsing a search, to know what a tap on an item does */
   private searchList: SearchEntry[] = []
-  /** Last position the phone gave, used when a new one does not come in time */
+  /** Last position the phone gave, and when: reused while fresh, or when a new one does not come in time */
   private lastPosition: Position | null = null
+  private lastPositionAt = 0
   /** Once the timetable is there, search steps follow each other without a loading page between */
   private timetableReady = false
 
@@ -96,7 +111,7 @@ export class GlassesApp {
   }
 
   get navigation(): Navigation {
-    return { ...this.nav, queryBefore: [...this.nav.queryBefore] }
+    return { ...this.nav, queryBefore: [...this.nav.queryBefore], nearbyOrder: this.nav.nearbyOrder && [...this.nav.nearbyOrder] }
   }
 
   /** Shows the saved place, or home; gestures are listened to from here */
@@ -195,6 +210,7 @@ export class GlassesApp {
     } else if (item?.kind === 'nearby') {
       this.nav.source = 'nearby'
       this.nav.position = 0
+      this.nav.nearbyOrder = null
       await this.openAnswer()
     } else if (item?.kind === 'search') {
       this.nav.query = ''
@@ -291,7 +307,7 @@ export class GlassesApp {
       case 'favorite':
         return this.currentFavorite()?.commands.length ?? 0
       case 'nearby':
-        return NEARBY_MODES.length
+        return Math.max(1, this.nav.nearbyOrder?.length ?? 1)
       case 'search':
         return 1
     }
@@ -318,7 +334,7 @@ export class GlassesApp {
     this.stopRefresh()
     this.nav.view = 'answer'
     this.shownAnswer = null
-    const waiting = this.nav.source === 'nearby' ? this.t.locating : this.t.loadingTimetable
+    const waiting = this.nav.source === 'nearby' && !this.positionFresh() ? this.t.locating : this.t.searching
     const generation = await this.show(messagePage(this.answerTitle(), waiting))
     await this.refresh(generation)
     this.refreshTimer = setInterval(() => void this.refresh(this.generation), REFRESH_MS)
@@ -330,16 +346,43 @@ export class GlassesApp {
     if (command === null) return null
     if (this.nav.source !== 'nearby') return commandArgs(command)
     const position = await this.locate()
-    return position ? nearbyArgs(this.nav.position, position) : null
+    if (!position) return null
+    // Sorted once, when Nearby opens: the pages do not move under the swipes afterwards
+    if (this.nav.nearbyOrder === null) {
+      // The nearest stop or station of each kind, gathered to sort the kinds
+      const nearest: NearbyResponse = { type: 'nearby', mode: 'all', stops: [], bike_stations: [], warnings: [] }
+      for (const mode of NEARBY_MODES) {
+        const r = await this.runCore(nearestArgs(mode, position))
+        if (r.type !== 'nearby') continue
+        nearest.stops.push(...r.stops)
+        nearest.bike_stations.push(...r.bike_stations)
+      }
+      this.nav.nearbyOrder = nearbyOrder(nearest)
+    }
+    // Nothing within reach: no command, the answer says so
+    if (this.nav.nearbyOrder.length === 0) return []
+    return nearbyArgs(this.nearbyMode(), position)
+  }
+
+  private nearbyMode(): NearbyMode {
+    return this.nav.nearbyOrder?.[this.nav.position] ?? 'bus'
+  }
+
+  private positionFresh(): boolean {
+    return this.lastPosition !== null && Date.now() - this.lastPositionAt < POSITION_MAX_AGE_MS
   }
 
   private async locate(): Promise<Position | null> {
+    if (this.positionFresh()) return this.lastPosition
     try {
       const fix = await this.bridge.getAppLocation({
         accuracy: AppLocationAccuracy.High,
         timeoutMs: LOCATION_TIMEOUT_MS,
       })
-      if (fix) this.lastPosition = { latitude: fix.latitude, longitude: fix.longitude }
+      if (fix) {
+        this.lastPosition = { latitude: fix.latitude, longitude: fix.longitude }
+        this.lastPositionAt = Date.now()
+      }
     } catch {
       // No position this time: the last one, if any, still serves
     }
@@ -354,12 +397,17 @@ export class GlassesApp {
       const args = await this.currentArgs()
       if (args === null) {
         answer = { pictogram: null, title: this.t.noPosition, subtitle: '', body: this.t.noPositionHelp, note: '' }
+      } else if (args.length === 0) {
+        answer = { pictogram: null, title: this.t.nearby, subtitle: '', body: this.t.nothingNear, note: '' }
       } else {
         await this.timetable
-        const run = await this.core.run(args)
-        answer = formatAnswer(parseResponse(run.value.out || run.value.err), this.t)
+        const response = await this.runCore(args)
+        answer =
+          response.type === 'nearby'
+            ? formatNearby(response, await this.nearbyDepartures(response), this.t)
+            : formatAnswer(response, this.t)
         if (this.nav.source === 'nearby' && answer.title === this.t.nearby) {
-          answer = { ...answer, subtitle: this.t.nearbyModes[this.nav.position] ?? '' }
+          answer = { ...answer, subtitle: this.t.nearbyModes[NEARBY_MODES.indexOf(this.nearbyMode())] ?? '' }
         }
       }
     } catch (error) {
@@ -376,6 +424,28 @@ export class GlassesApp {
       await this.show(answerPage(answer, position))
     }
     this.shownAnswer = answer
+  }
+
+  private async runCore(args: string[]): Promise<ChtiResponse> {
+    const run = await this.core.run(args)
+    return parseResponse(run.value.out || run.value.err)
+  }
+
+  /**
+   * The next departures of each line at the nearest stops, one after the other, asked line by line;
+   * a line that fails shows none
+   */
+  private async nearbyDepartures(r: NearbyResponse): Promise<(stopId: string, lineId: string) => Direction[] | undefined> {
+    const found = new Map<string, Direction[]>()
+    const entries = r.stops.flatMap((stop) => stop.lines.filter((l) => l.mode === r.mode).map((line) => ({ stop, line })))
+    for (const { stop, line } of entries.slice(0, NEARBY_ENTRIES)) {
+      const response = await this.runCore(lineStopArgs(line, stop.name)).catch(() => null)
+      if (response?.type !== 'departures') continue
+      // Two stops of the same name: the directions of both
+      const directions = response.stops.flatMap((s) => s.directions)
+      found.set(`${stop.id}/${line.id}`, directions.filter((d, i) => directions.findIndex((o) => o.headsign === d.headsign) === i))
+    }
+    return (stopId, lineId) => found.get(`${stopId}/${lineId}`)
   }
 
   private async movePosition(step: number): Promise<void> {
