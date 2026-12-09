@@ -30,6 +30,8 @@ export interface PhoneStrings {
   noQuestion: string
   commandErrors: Record<'empty' | 'not_understood' | 'nearby' | 'incomplete', string>
   steps: Record<string, string>
+  language: string
+  systemLanguage: string
 }
 
 const fr: PhoneStrings = {
@@ -65,6 +67,8 @@ const fr: PhoneStrings = {
     incomplete: 'Question incomplète : choisissez parmi les propositions.',
   },
   steps: strings.fr.steps,
+  language: 'Langue',
+  systemLanguage: 'Système',
 }
 
 const en: PhoneStrings = {
@@ -100,6 +104,8 @@ const en: PhoneStrings = {
     incomplete: 'Incomplete question: pick from the proposals.',
   },
   steps: strings.en.steps,
+  language: 'Language',
+  systemLanguage: 'System',
 }
 
 export const phoneStrings: Record<Lang, PhoneStrings> = { fr, en }

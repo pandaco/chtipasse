@@ -146,3 +146,14 @@ export function detectLang(locale: string | undefined): Lang {
   return locale?.toLowerCase().startsWith('fr') ? 'fr' : 'en'
 }
 
+/** The language chosen on the phone page, in SDK storage: the phone's own when none is */
+export const LANG_KEY = 'chtipasse.lang'
+export type LangChoice = 'system' | Lang
+
+export function parseLangChoice(stored: string): LangChoice {
+  return stored === 'fr' || stored === 'en' ? stored : 'system'
+}
+
+export function chooseLang(choice: LangChoice, locale: string | undefined): Lang {
+  return choice === 'system' ? detectLang(locale) : choice
+}

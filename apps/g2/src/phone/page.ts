@@ -3,6 +3,7 @@
 import type { CoreClient } from '../core/client.ts'
 import type { Suggestions } from '../core/protocol.ts'
 import { favoritePictogram, nameProblem, phraseOf, summaryOf, type Favorite, type Pictogram } from '../favorites.ts'
+import type { LangChoice } from '../i18n.ts'
 import type { PhoneStrings } from './strings.ts'
 
 const EMOJI: Record<Pictogram, string> = { bus: '🚌', tram: '🚊', metro: 'Ⓜ️', bike: '🚲', dock: '🅿️' }
@@ -44,9 +45,19 @@ export class PhonePage {
     /** True while the favorites shown are the demo ones, never saved */
     private demo: boolean,
     private readonly core: CoreClient,
-    private readonly t: PhoneStrings,
+    private t: PhoneStrings,
     private readonly save: (favorites: Favorite[]) => Promise<void>,
+    /** The language chosen, and what to do when another is: the whole app follows */
+    private language: LangChoice,
+    private readonly chooseLanguage: (choice: LangChoice) => Promise<void>,
   ) {}
+
+  /** Another language chosen: the page follows at once */
+  setLanguage(language: LangChoice, t: PhoneStrings): void {
+    this.language = language
+    this.t = t
+    this.render()
+  }
 
   render(): void {
     const view = this.view
@@ -111,7 +122,20 @@ export class PhonePage {
       this.demo && h('p', { className: 'note' }, t.demoNote),
       rows.length > 0 ? h('ul', { className: 'cards' }, ...rows) : h('p', { className: 'caption' }, t.empty),
       h('button', { className: 'primary', onclick: () => this.go({ kind: 'favorite', draft: { index: null, name: '', commands: [] } }) }, t.addFavorite),
+      this.languagePicker(),
     )
+  }
+
+  /** Languages are named in themselves, so that anyone finds theirs */
+  private languagePicker(): HTMLElement {
+    const options: [LangChoice, string][] = [
+      ['system', this.t.systemLanguage],
+      ['fr', 'Français'],
+      ['en', 'English'],
+    ]
+    const select = h('select', {}, ...options.map(([value, label]) => h('option', { value, selected: value === this.language }, label)))
+    select.addEventListener('change', () => void this.chooseLanguage(select.value as LangChoice))
+    return h('label', { className: 'label' }, this.t.language, select)
   }
 
   private edit(index: number): void {

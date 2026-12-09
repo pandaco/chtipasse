@@ -4,7 +4,7 @@ import { waitForEvenAppBridge } from '@evenrealities/even_hub_sdk'
 import { CoreClient } from './core/client.ts'
 import { FAVORITES_KEY, parseFavorites, serializeFavorites, type Favorite } from './favorites.ts'
 import { GlassesApp, type Navigation } from './glasses/app.ts'
-import { detectLang, strings } from './i18n.ts'
+import { chooseLang, LANG_KEY, parseLangChoice, strings } from './i18n.ts'
 import { PhonePage } from './phone/page.ts'
 import { phoneStrings } from './phone/strings.ts'
 
@@ -35,7 +35,8 @@ window.__restoreState = (snapshot) => {
 }
 
 const bridge = await waitForEvenAppBridge()
-const lang = detectLang(navigator.language)
+const language = parseLangChoice(await bridge.getLocalStorage(LANG_KEY))
+const lang = chooseLang(language, navigator.language)
 const t = strings[lang]
 const stored = await bridge.getLocalStorage(FAVORITES_KEY)
 let favorites: Favorite[] = parseFavorites(stored)
@@ -60,5 +61,10 @@ const phone = new PhonePage(document.getElementById('phone')!, favorites, !store
   favorites = edited
   if (!(await bridge.setLocalStorage(FAVORITES_KEY, serializeFavorites(edited)))) say('favorites not saved')
   await app?.favoritesChanged()
+}, language, async (choice) => {
+  if (!(await bridge.setLocalStorage(LANG_KEY, choice))) say('language not saved')
+  const chosen = chooseLang(choice, navigator.language)
+  phone.setLanguage(choice, phoneStrings[chosen])
+  await app?.setStrings(strings[chosen])
 })
 phone.render()

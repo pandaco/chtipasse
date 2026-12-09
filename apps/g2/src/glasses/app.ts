@@ -10,6 +10,7 @@ import {
   ListItemContainerProperty,
   OsEventTypeList,
   RebuildPageContainer,
+  StartUpPageCreateResult,
   TextContainerProperty,
   TextContainerUpgrade,
   type EvenAppBridge,
@@ -105,7 +106,7 @@ export class GlassesApp {
     private readonly core: CoreClient,
     private readonly timetable: Promise<unknown>,
     private readonly favorites: () => Favorite[],
-    private readonly t: Strings,
+    private t: Strings,
   ) {
     timetable.then(
       () => (this.timetableReady = true),
@@ -122,6 +123,14 @@ export class GlassesApp {
     this.nav = { ...this.nav, ...restored }
     this.bridge.onEvenHubEvent((event) => void this.onEvent(event))
     if (this.nav.view === 'answer' && this.currentCommand() !== null) await this.openAnswer()
+    else if (this.nav.view === 'search') await this.showSearch()
+    else await this.showHome()
+  }
+
+  /** Another language chosen on the phone: the page shown is drawn again in it */
+  async setStrings(t: Strings): Promise<void> {
+    this.t = t
+    if (this.nav.view === 'answer') await this.openAnswer()
     else if (this.nav.view === 'search') await this.showSearch()
     else await this.showHome()
   }
@@ -160,8 +169,10 @@ export class GlassesApp {
     }
     if (this.started) await this.bridge.rebuildPageContainer(new RebuildPageContainer(layout))
     else {
-      await this.bridge.createStartUpPageContainer(new CreateStartUpPageContainer(layout))
+      const created = await this.bridge.createStartUpPageContainer(new CreateStartUpPageContainer(layout))
       this.started = true
+      // A page reloaded inside the running app finds the glasses page already there: replace it
+      if (created !== StartUpPageCreateResult.success) await this.bridge.rebuildPageContainer(new RebuildPageContainer(layout))
     }
     for (const { container, pictogram } of page.images) {
       // One image at a time (SDK rule), and none for a page already left
