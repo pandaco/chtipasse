@@ -1,7 +1,8 @@
 // Glasses navigation: home list → answer (refreshed every 30 s) → back with a double tap.
-// An answer shows a favorite's searches, or a search browsed step by step in a list;
-// swipes move the home selection, or go to the next search of a favorite.
+// An answer shows a favorite's searches, Nearby's modes, or a search browsed step by step in a
+// list; swipes move the home selection, or go to the next search or mode.
 import {
+  AppLocationAccuracy,
   CreateStartUpPageContainer,
   ImageContainerProperty,
   ImageRawDataUpdate,
@@ -20,6 +21,7 @@ import { parseResponse } from '../core/responses.ts'
 import { commandArgs, type Favorite } from '../favorites.ts'
 import { formatAnswer, type Answer } from '../format.ts'
 import type { Strings } from '../i18n.ts'
+import { NEARBY_MODES, nearbyArgs, type Position } from './nearby.ts'
 import {
   ANSWER,
   answerContents,
@@ -36,15 +38,16 @@ import { pictogramPng } from './pictograms.ts'
 import { endsQuestion, searchEntries, stepTitle, type SearchEntry } from './search.ts'
 
 export const REFRESH_MS = 30_000
+const LOCATION_TIMEOUT_MS = 10_000
 
 /** What survives the phone going to the background */
 export interface Navigation {
   view: 'home' | 'answer' | 'message' | 'search'
   selected: number
-  /** What the answer shows: a favorite's searches, or the browsed search */
-  source: 'favorite' | 'search'
+  /** What the answer shows: a favorite's searches, Nearby's modes, or the browsed search */
+  source: 'favorite' | 'nearby' | 'search'
   favorite: number
-  /** The search of the favorite being shown */
+  /** The search of the favorite, or the mode of Nearby, being shown */
   position: number
   /** The search browsed on the glasses: what is chosen so far, the steps before, the list page */
   query: string
@@ -74,6 +77,8 @@ export class GlassesApp {
   private imageQueue: Promise<unknown> = Promise.resolve()
   /** The list shown while browsing a search, to know what a tap on an item does */
   private searchList: SearchEntry[] = []
+  /** Last position the phone gave, used when a new one does not come in time */
+  private lastPosition: Position | null = null
   /** Once the timetable is there, search steps follow each other without a loading page between */
   private timetableReady = false
 
@@ -188,8 +193,9 @@ export class GlassesApp {
       this.nav.position = 0
       await this.openAnswer()
     } else if (item?.kind === 'nearby') {
-      this.nav.view = 'message'
-      await this.show(messagePage(this.t.nearby, this.t.comingSoon))
+      this.nav.source = 'nearby'
+      this.nav.position = 0
+      await this.openAnswer()
     } else if (item?.kind === 'search') {
       this.nav.query = ''
       this.nav.queryBefore = []
@@ -279,21 +285,25 @@ export class GlassesApp {
     return this.favorites()[this.nav.favorite]
   }
 
-  /** The searches swiped through: a favorite's, or the one browsed search */
+  /** The searches swiped through: a favorite's, Nearby's modes, or the one browsed search */
   private positionCount(): number {
     switch (this.nav.source) {
       case 'favorite':
         return this.currentFavorite()?.commands.length ?? 0
+      case 'nearby':
+        return NEARBY_MODES.length
       case 'search':
         return 1
     }
   }
 
-  /** The favorite's command shown, the browsed search's, or null */
+  /** The favorite's command shown, the browsed search's, or null; Nearby's is made from the position */
   private currentCommand(): string | null {
     switch (this.nav.source) {
       case 'favorite':
         return this.currentFavorite()?.commands[this.nav.position] ?? null
+      case 'nearby':
+        return ''
       case 'search':
         return this.nav.command || null
     }
@@ -301,27 +311,57 @@ export class GlassesApp {
 
   private answerTitle(): string {
     if (this.nav.source === 'favorite') return this.currentFavorite()?.name ?? ''
-    return this.t.search
+    return this.nav.source === 'nearby' ? this.t.nearby : this.t.search
   }
 
   private async openAnswer(): Promise<void> {
     this.stopRefresh()
     this.nav.view = 'answer'
     this.shownAnswer = null
-    const generation = await this.show(messagePage(this.answerTitle(), this.t.loadingTimetable))
+    const waiting = this.nav.source === 'nearby' ? this.t.locating : this.t.loadingTimetable
+    const generation = await this.show(messagePage(this.answerTitle(), waiting))
     await this.refresh(generation)
     this.refreshTimer = setInterval(() => void this.refresh(this.generation), REFRESH_MS)
   }
 
+  /** The core arguments for what is shown: Nearby asks the phone where it is first */
+  private async currentArgs(): Promise<string[] | null> {
+    const command = this.currentCommand()
+    if (command === null) return null
+    if (this.nav.source !== 'nearby') return commandArgs(command)
+    const position = await this.locate()
+    return position ? nearbyArgs(this.nav.position, position) : null
+  }
+
+  private async locate(): Promise<Position | null> {
+    try {
+      const fix = await this.bridge.getAppLocation({
+        accuracy: AppLocationAccuracy.High,
+        timeoutMs: LOCATION_TIMEOUT_MS,
+      })
+      if (fix) this.lastPosition = { latitude: fix.latitude, longitude: fix.longitude }
+    } catch {
+      // No position this time: the last one, if any, still serves
+    }
+    return this.lastPosition
+  }
+
   /** Runs the current search again; the page is rebuilt only when its layout changes */
   private async refresh(generation: number): Promise<void> {
-    const command = this.currentCommand()
-    if (command === null) return
+    if (this.currentCommand() === null) return
     let answer: Answer
     try {
-      await this.timetable
-      const run = await this.core.run(commandArgs(command))
-      answer = formatAnswer(parseResponse(run.value.out || run.value.err), this.t)
+      const args = await this.currentArgs()
+      if (args === null) {
+        answer = { pictogram: null, title: this.t.noPosition, subtitle: '', body: this.t.noPositionHelp, note: '' }
+      } else {
+        await this.timetable
+        const run = await this.core.run(args)
+        answer = formatAnswer(parseResponse(run.value.out || run.value.err), this.t)
+        if (this.nav.source === 'nearby' && answer.title === this.t.nearby) {
+          answer = { ...answer, subtitle: this.t.nearbyModes[this.nav.position] ?? '' }
+        }
+      }
     } catch (error) {
       answer = { pictogram: null, title: this.t.loadingFailed, subtitle: '', body: String(error), note: '' }
     }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { strings } from '../i18n.ts'
+import { nearbyArgs } from './nearby.ts'
 import { endsQuestion, LIST_MAX, listLabel, pageSize, searchEntries, stepTitle } from './search.ts'
 
 const t = strings.fr
@@ -60,5 +61,13 @@ describe('search steps', () => {
     expect(stepTitle('Que cherches-tu ?', strings.fr)).toBe('Que cherchez-vous ?')
     expect(stepTitle('Quel arrêt ?', strings.fr)).toBe('Quel arrêt ?')
     expect(stepTitle('Quel arrêt ?', strings.en)).toBe('Which stop?')
+  })
+})
+
+describe('nearbyArgs', () => {
+  it('asks the core around the position, for every mode or one', () => {
+    const here = { latitude: 50.636612, longitude: 3.063014 }
+    expect(nearbyArgs(0, here)).toEqual(['--json', 'autour', '50.63661', '3.06301'])
+    expect(nearbyArgs(4, here)).toEqual(['--json', 'autour', 'velo', '50.63661', '3.06301'])
   })
 })

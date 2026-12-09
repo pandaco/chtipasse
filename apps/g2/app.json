@@ -9,8 +9,18 @@
     {
       "name": "network",
       "desc": "Downloads Lille's public transport timetables, real-time departures and V'Lille bike availability (official open data).",
-      "whitelist": ["https://media.ilevia.fr", "https://proxy.transport.data.gouv.fr"]
+      "whitelist": [
+        "https://media.ilevia.fr",
+        "https://proxy.transport.data.gouv.fr"
+      ]
+    },
+    {
+      "name": "location",
+      "desc": "Finds the stops and V'Lille stations around you for Nearby, only when you open it. The position stays on the phone."
     }
   ],
-  "supported_languages": ["en", "fr"]
+  "supported_languages": [
+    "en",
+    "fr"
+  ]
 }

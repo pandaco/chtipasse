@@ -15,7 +15,11 @@ export interface Strings {
   more: string
   previous: string
   back: string
-  comingSoon: string
+  /** Nearby: while the phone looks for the position, when it has none, and the modes swiped through */
+  locating: string
+  noPosition: string
+  noPositionHelp: string
+  nearbyModes: string[]
   /** The core's question steps (« Quel arrêt ? »…), translated when the core's French is not wanted */
   steps: Record<string, string>
   realtime: string
@@ -47,7 +51,10 @@ const fr: Strings = {
   more: 'Suite…',
   previous: '… Précédents',
   back: 'Retour',
-  comingSoon: 'Bientôt disponible',
+  locating: 'Recherche de la position…',
+  noPosition: 'Position indisponible',
+  noPositionHelp: "Autorisez la localisation\npour Chtipasse dans l'appli Even",
+  nearbyModes: ['Tout', 'Bus', 'Tram', 'Métro', "V'Lille"],
   // The app says « vous »: the core's first step says « tu »
   steps: { 'Que cherches-tu ?': 'Que cherchez-vous ?' },
   realtime: 'temps réel',
@@ -77,7 +84,10 @@ const en: Strings = {
   more: 'More…',
   previous: '… Previous',
   back: 'Back',
-  comingSoon: 'Coming soon',
+  locating: 'Finding your position…',
+  noPosition: 'Position unavailable',
+  noPositionHelp: 'Allow location access\nfor Chtipasse in the Even app',
+  nearbyModes: ['All', 'Bus', 'Tram', 'Metro', "V'Lille"],
   steps: {
     'Que cherches-tu ?': 'What are you looking for?',
     'Quelle ligne ?': 'Which line?',
