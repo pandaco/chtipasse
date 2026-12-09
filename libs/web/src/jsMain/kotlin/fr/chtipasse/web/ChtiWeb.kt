@@ -7,8 +7,11 @@ import fr.chtipasse.adapters.favorites.FileFavoritesStore
 import fr.chtipasse.adapters.fetch
 import fr.chtipasse.adapters.gtfs.GtfsCache
 import fr.chtipasse.adapters.realtime.GtfsRealtimeFeed
+import fr.chtipasse.application.ChtiError
 import fr.chtipasse.application.Clock
+import fr.chtipasse.application.CommandLine
 import fr.chtipasse.application.FindFavorite
+import fr.chtipasse.application.FavoritesFile
 import fr.chtipasse.application.FindNearby
 import fr.chtipasse.application.GetBikeStations
 import fr.chtipasse.application.GetDepartures
@@ -17,6 +20,7 @@ import fr.chtipasse.application.InterpretUtterance
 import fr.chtipasse.application.ListFavorites
 import fr.chtipasse.application.NetworkProfile
 import fr.chtipasse.application.Notices
+import fr.chtipasse.application.SuggestQuery
 import fr.chtipasse.application.UpdateTimetable
 import fr.chtipasse.presentation.Chti
 import fr.chtipasse.presentation.ChtiServices
@@ -75,4 +79,58 @@ fun runChti(args: Array<String>, nowSeconds: Double? = null): ChtiRun {
 @JsExport
 fun prepareTimetable() {
     gtfs.refresh(force = false, notices = Notices.NONE)
+}
+
+/** One proposal while typing a favorite's question: what to show, and the whole question if chosen */
+@JsExport
+class WebSuggestion(val label: String, val text: String)
+
+/** The step the question is at (« Quel arrêt ? »…) and the proposals to complete it */
+@JsExport
+class WebSuggestions(val step: String, val items: Array<WebSuggestion>)
+
+private val systemClock = Clock { (Date.now() / 1000).toLong() }
+
+/** Kept between calls: it holds the V'Lille stations for a few minutes, not one download per letter */
+private val suggestQuery by lazy {
+    val bikeShare = GbfsFeed { fetch("${profile.bikeShareUrl}/$it") }
+    SuggestQuery(gtfs.timetable, bikeShare, FileFavoritesStore(FAVORITES_FILE), systemClock)
+}
+
+/** Proposals for a favorite's question being typed, without « à proximité » (as on Android) */
+@JsExport
+fun suggestFavorite(input: String): WebSuggestions {
+    val suggestions = suggestQuery.execute(input, nearby = false)
+    return WebSuggestions(suggestions.step, suggestions.items.map { WebSuggestion(it.label, it.text) }.toTypedArray())
+}
+
+/** The command to keep for a favorite's question, or why it cannot be kept */
+@JsExport
+class FavoriteCommand(val command: String?, val error: String?)
+
+/**
+ * Command to keep in a favorite for [text]: an understood sentence (those of the proposals) or a
+ * chti command with its options. Errors are codes, the page words them: empty, not_understood,
+ * nearby (depends on where one is), incomplete.
+ */
+@JsExport
+fun favoriteCommand(text: String): FavoriteCommand {
+    val typed = FavoritesFile.words(text)
+    val words = when {
+        typed.isEmpty() -> return FavoriteCommand(null, "empty")
+        typed.any { it.startsWith("-") } -> typed
+        else -> try {
+            InterpretUtterance(FileFavoritesStore(FAVORITES_FILE)).execute(text)
+        } catch (_: ChtiError) {
+            return FavoriteCommand(null, "not_understood")
+        }
+    }
+    if (words.first() == "autour") return FavoriteCommand(null, "nearby")
+    val command = FavoritesFile.command(words)
+    return try {
+        CommandLine.parse(FavoritesFile.words(command))
+        FavoriteCommand(command, null)
+    } catch (_: ChtiError) {
+        FavoriteCommand(null, "incomplete")
+    }
 }
