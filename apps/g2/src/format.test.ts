@@ -12,7 +12,7 @@ import veloHorsService from '../../../libs/contract/expected/json-velo-hors-serv
 import veloPlusieurs from '../../../libs/contract/expected/json-velo-plusieurs.txt?raw'
 import veloPrendre from '../../../libs/contract/expected/json-velo-prendre.txt?raw'
 import { parseResponse } from './core/responses.ts'
-import { BODY_LINES, clip, departureTime, formatAnswer, gauge } from './format.ts'
+import { BODY_LINES, clip, departureTime, formatAnswer } from './format.ts'
 import { strings } from './i18n.ts'
 
 const fr = strings.fr
@@ -69,20 +69,15 @@ describe('formatAnswer', () => {
     }
   })
 
-  it('shows one V-Lille station big, bikes first when taking one', () => {
+  it('shows the bikes and docks of one V-Lille station, bikes first when taking one', () => {
     const a = formatAnswer(answer(veloPrendre), fr)
     expect(a).toMatchObject({ pictogram: 'bike', title: "V'Lille · Rihour" })
-    expect(a.body.split('\n')).toEqual([
-      expect.stringMatching(/^[█─]{16} {3}\d+ vélos?$/),
-      '',
-      expect.stringMatching(/^[█─]{16} {3}\d+ places?$/),
-    ])
-    expect(a.subtitle).toMatch(/^\d+ vélos? · \d+ places?$/)
+    expect(a.body.split('\n')).toEqual([expect.stringMatching(/^\d+ vélos?$/), expect.stringMatching(/^\d+ places?$/)])
     expect(a.note).toMatch(/^il y a \d+ min$/)
   })
 
-  it('says a station is out of service, without gauges', () => {
-    expect(formatAnswer(answer(veloHorsService), en)).toMatchObject({ subtitle: 'out of service', body: '' })
+  it('says a station is out of service', () => {
+    expect(formatAnswer(answer(veloHorsService), en)).toMatchObject({ body: 'out of service' })
   })
 
   it('lists several stations under the search', () => {
@@ -112,17 +107,5 @@ describe('clip', () => {
   it('cuts long names with an ellipsis', () => {
     expect(clip('Lille Chu - Centre Oscar Lambret', 12)).toBe('Lille Chu -…')
     expect(clip('Rihour', 12)).toBe('Rihour')
-  })
-})
-
-describe('gauge', () => {
-  it('fills the share of the capacity', () => {
-    expect(gauge(8, 32, 8)).toBe('██──────')
-    expect(gauge(32, 32, 8)).toBe('████████')
-  })
-
-  it('shows one cell for a single bike, none for zero', () => {
-    expect(gauge(1, 40, 8)).toBe('█───────')
-    expect(gauge(0, 40, 8)).toBe('────────')
   })
 })

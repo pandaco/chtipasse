@@ -108,23 +108,9 @@ function availability(s: BikeStation, mode: BikeStationsResponse['mode'], t: Str
   return (mode === 'return' ? pair.toReversed() : pair).join(' · ')
 }
 
-const GAUGE_CELLS = 16
-
-/** "██████──────────" : the share of a station's capacity, in glyphs the glasses font has */
-export function gauge(count: number, capacity: number, cells = GAUGE_CELLS): string {
-  const filled = capacity > 0 ? Math.round((Math.min(count, capacity) / capacity) * cells) : 0
-  const shown = count > 0 ? Math.max(1, filled) : 0
-  return '█'.repeat(shown) + '─'.repeat(cells - shown)
-}
-
-/** Bikes and docks as two gauges, the one asked for first */
-function gauges(s: BikeStation, mode: BikeStationsResponse['mode'], t: Strings): string {
-  if (s.status === 'out_of_service' || s.bikes === null || s.docks === null) return ''
-  const rows = [
-    `${gauge(s.bikes, s.capacity)}   ${t.bikes(s.bikes)}`,
-    `${gauge(s.docks, s.capacity)}   ${t.docks(s.docks)}`,
-  ]
-  return (mode === 'return' ? rows.toReversed() : rows).join('\n\n')
+/** Bikes and docks, one per line, the one asked for first */
+function counts(s: BikeStation, mode: BikeStationsResponse['mode'], t: Strings): string {
+  return availability(s, mode, t).split(' · ').join('\n')
 }
 
 function bikeStations(r: BikeStationsResponse, t: Strings): Answer {
@@ -134,8 +120,8 @@ function bikeStations(r: BikeStationsResponse, t: Strings): Answer {
     return {
       pictogram,
       title: `V'Lille · ${only.name}`,
-      subtitle: availability(only, r.mode, t),
-      body: gauges(only, r.mode, t),
+      subtitle: '',
+      body: counts(only, r.mode, t),
       note: only.age_minutes === null ? '' : t.updatedAgo(only.age_minutes),
     }
   }
