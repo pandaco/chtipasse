@@ -10,6 +10,8 @@ kotlinx-serialization = "1.11.0"
 # Fuseaux horaires pour kotlinx-datetime sous Node : dernière version compatible avec le
 # @js-joda/core 3.x qu'il embarque (les 2.24+ exigent core ≥ 5.7)
 js-joda-timezone = "2.23.0"
+# Décompression deflate synchrone dans le navigateur (appli lunettes), sans node:zlib
+fflate = "0.8.3"
 # Appli Android (apps/android)
 compose-bom = "2026.09.00"
 activity-compose = "1.13.0"
