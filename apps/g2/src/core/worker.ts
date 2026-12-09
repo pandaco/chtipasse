@@ -1,27 +1,37 @@
 // Runs the Kotlin core off the main thread: its ports are synchronous (ADR 0002), and only a
 // worker allows the synchronous downloads they rely on (ADR 0003)
-import { prepareTimetable, runChti } from '@chtipasse/core'
-import type { CoreRequest, CoreResponse } from './protocol.ts'
+import { favoriteCommand, prepareTimetable, runChti, suggestFavorite } from '@chtipasse/core'
+import type { CoreRequest, CoreResponse, CoreResult, FavoriteCommand } from './protocol.ts'
 
 self.addEventListener('message', (event: MessageEvent<CoreRequest>) => {
   const request = event.data
   const start = performance.now()
   let response: CoreResponse
   try {
-    if (request.kind === 'prepare') {
-      prepareTimetable()
-      response = { id: request.id, ok: true, result: null, elapsedMs: performance.now() - start }
-    } else {
-      const run = runChti(request.args)
-      response = {
-        id: request.id,
-        ok: true,
-        result: { exit: run.exit, out: run.out, err: run.err },
-        elapsedMs: performance.now() - start,
-      }
-    }
+    response = { id: request.id, ok: true, result: handle(request), elapsedMs: performance.now() - start }
   } catch (error) {
     response = { id: request.id, ok: false, error: String(error), elapsedMs: performance.now() - start }
   }
   self.postMessage(response)
 })
+
+// Kotlin objects keep their fields behind getters, which postMessage drops: copy them out
+function handle(request: CoreRequest): CoreResult {
+  switch (request.kind) {
+    case 'prepare':
+      prepareTimetable()
+      return null
+    case 'run': {
+      const run = runChti(request.args)
+      return { exit: run.exit, out: run.out, err: run.err }
+    }
+    case 'suggest': {
+      const suggestions = suggestFavorite(request.input)
+      return { step: suggestions.step, items: suggestions.items.map((i) => ({ label: i.label, text: i.text })) }
+    }
+    case 'favoriteCommand': {
+      const result = favoriteCommand(request.text)
+      return (result.command == null ? { error: result.error } : { command: result.command }) as FavoriteCommand
+    }
+  }
+}

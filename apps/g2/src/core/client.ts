@@ -1,4 +1,4 @@
-import type { ChtiResult, CoreRequest, CoreResponse } from './protocol.ts'
+import type { ChtiResult, CoreRequest, CoreResponse, FavoriteCommand, Suggestions } from './protocol.ts'
 
 export interface Timed<T> {
   value: T
@@ -30,7 +30,17 @@ export class CoreClient {
   /** Runs a chti command, such as ['--json', 'bus', '10', 'marais'] */
   async run(args: string[]): Promise<Timed<ChtiResult>> {
     const response = await this.send({ id: this.nextId++, kind: 'run', args })
-    return { value: response.result!, elapsedMs: response.elapsedMs }
+    return { value: response.result as ChtiResult, elapsedMs: response.elapsedMs }
+  }
+
+  /** Proposals for a favorite's question being typed (needs the timetable) */
+  async suggest(input: string): Promise<Suggestions> {
+    return (await this.send({ id: this.nextId++, kind: 'suggest', input })).result as Suggestions
+  }
+
+  /** The command to keep for a favorite's question, or why it cannot be kept */
+  async favoriteCommand(text: string): Promise<FavoriteCommand> {
+    return (await this.send({ id: this.nextId++, kind: 'favoriteCommand', text })).result as FavoriteCommand
   }
 
   private send(request: CoreRequest): Promise<CoreResponse & { ok: true }> {
