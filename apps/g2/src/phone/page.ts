@@ -5,6 +5,7 @@ import type { Suggestions } from '../core/protocol.ts'
 import { favoritePictogram, nameProblem, phraseOf, summaryOf, type Favorite, type Pictogram } from '../favorites.ts'
 import type { LangChoice } from '../i18n.ts'
 import type { PhoneStrings } from './strings.ts'
+import { applyTheme, type ThemeChoice } from './theme.ts'
 
 const EMOJI: Record<Pictogram, string> = { bus: '🚌', tram: '🚊', metro: 'Ⓜ️', bike: '🚲', dock: '🅿️' }
 const SUGGEST_DELAY_MS = 150
@@ -50,6 +51,9 @@ export class PhonePage {
     /** The language chosen, and what to do when another is: the whole app follows */
     private language: LangChoice,
     private readonly chooseLanguage: (choice: LangChoice) => Promise<void>,
+    /** The theme chosen, and where to keep another one */
+    private theme: ThemeChoice,
+    private readonly saveTheme: (choice: ThemeChoice) => Promise<void>,
   ) {}
 
   /** Another language chosen: the page follows at once */
@@ -123,6 +127,7 @@ export class PhonePage {
       rows.length > 0 ? h('ul', { className: 'cards' }, ...rows) : h('p', { className: 'caption' }, t.empty),
       h('button', { className: 'primary', onclick: () => this.go({ kind: 'favorite', draft: { index: null, name: '', commands: [] } }) }, t.addFavorite),
       this.languagePicker(),
+      this.themePicker(),
     )
   }
 
@@ -136,6 +141,22 @@ export class PhonePage {
     const select = h('select', {}, ...options.map(([value, label]) => h('option', { value, selected: value === this.language }, label)))
     select.addEventListener('change', () => void this.chooseLanguage(select.value as LangChoice))
     return h('label', { className: 'label' }, this.t.language, select)
+  }
+
+  /** The phone's light or dark mode, or one chosen: the colours change at once */
+  private themePicker(): HTMLElement {
+    const options: [ThemeChoice, string][] = [
+      ['system', this.t.systemLanguage],
+      ['light', this.t.lightTheme],
+      ['dark', this.t.darkTheme],
+    ]
+    const select = h('select', {}, ...options.map(([value, label]) => h('option', { value, selected: value === this.theme }, label)))
+    select.addEventListener('change', () => {
+      this.theme = select.value as ThemeChoice
+      applyTheme(this.theme)
+      void this.saveTheme(this.theme)
+    })
+    return h('label', { className: 'label' }, this.t.theme, select)
   }
 
   private edit(index: number): void {

@@ -7,6 +7,7 @@ import { GlassesApp, type Navigation } from './glasses/app.ts'
 import { chooseLang, LANG_KEY, parseLangChoice, strings } from './i18n.ts'
 import { PhonePage } from './phone/page.ts'
 import { phoneStrings } from './phone/strings.ts'
+import { applyTheme, parseThemeChoice, THEME_KEY } from './phone/theme.ts'
 
 declare global {
   interface Window {
@@ -35,6 +36,8 @@ window.__restoreState = (snapshot) => {
 }
 
 const bridge = await waitForEvenAppBridge()
+const theme = parseThemeChoice(await bridge.getLocalStorage(THEME_KEY))
+applyTheme(theme)
 const language = parseLangChoice(await bridge.getLocalStorage(LANG_KEY))
 const lang = chooseLang(language, navigator.language)
 const t = strings[lang]
@@ -66,5 +69,7 @@ const phone = new PhonePage(document.getElementById('phone')!, favorites, !store
   const chosen = chooseLang(choice, navigator.language)
   phone.setLanguage(choice, phoneStrings[chosen])
   await app?.setStrings(strings[chosen])
+}, theme, async (choice) => {
+  if (!(await bridge.setLocalStorage(THEME_KEY, choice))) say('theme not saved')
 })
 phone.render()

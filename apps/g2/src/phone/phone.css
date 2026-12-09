@@ -7,18 +7,30 @@
   --color-input-bg: rgba(35, 35, 35, 0.08);
   --color-accent: #fef991;
   --color-danger: #c4352b;
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
+/* Dark: the phone's mode unless light is chosen on the page, or dark chosen on the page */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --color-text: #ffffff;
     --color-text-dim: #8a8a8a;
     --color-bg: #111111;
     --color-surface: #1a1a1a;
     --color-input-bg: rgba(255, 255, 255, 0.08);
     --color-danger: #ff6b5f;
+    color-scheme: dark;
   }
+}
+
+:root[data-theme='dark'] {
+  --color-text: #ffffff;
+  --color-text-dim: #8a8a8a;
+  --color-bg: #111111;
+  --color-surface: #1a1a1a;
+  --color-input-bg: rgba(255, 255, 255, 0.08);
+  --color-danger: #ff6b5f;
+  color-scheme: dark;
 }
 
 * {

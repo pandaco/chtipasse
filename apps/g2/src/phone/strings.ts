@@ -31,7 +31,11 @@ export interface PhoneStrings {
   commandErrors: Record<'empty' | 'not_understood' | 'nearby' | 'incomplete', string>
   steps: Record<string, string>
   language: string
+  /** « Système »: the phone's own language or theme */
   systemLanguage: string
+  theme: string
+  lightTheme: string
+  darkTheme: string
 }
 
 const fr: PhoneStrings = {
@@ -69,6 +73,9 @@ const fr: PhoneStrings = {
   steps: strings.fr.steps,
   language: 'Langue',
   systemLanguage: 'Système',
+  theme: 'Thème',
+  lightTheme: 'Clair',
+  darkTheme: 'Sombre',
 }
 
 const en: PhoneStrings = {
@@ -106,6 +113,9 @@ const en: PhoneStrings = {
   steps: strings.en.steps,
   language: 'Language',
   systemLanguage: 'System',
+  theme: 'Theme',
+  lightTheme: 'Light',
+  darkTheme: 'Dark',
 }
 
 export const phoneStrings: Record<Lang, PhoneStrings> = { fr, en }
