@@ -1,0 +1,60 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "g2",
+  "projectType": "application",
+  "tags": ["scope:g2", "layer:app"],
+  "implicitDependencies": [":web"],
+  "targets": {
+    "typecheck": {
+      "command": "tsc --noEmit -p .",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": true,
+      "inputs": ["default", "^production"],
+      "dependsOn": [{ "projects": [":web"], "target": "compileProductionLibraryKotlinJs" }]
+    },
+    "lint": {
+      "command": "oxlint --deny-warnings src",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": true,
+      "inputs": ["default"]
+    },
+    "test": {
+      "command": "vitest run",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": true,
+      "inputs": ["default", "^production"],
+      "dependsOn": [{ "projects": [":web"], "target": "compileProductionLibraryKotlinJs" }]
+    },
+    "build": {
+      "command": "vite build",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": true,
+      "inputs": ["default", "^production"],
+      "outputs": ["{projectRoot}/dist"],
+      "dependsOn": ["typecheck", { "projects": [":web"], "target": "compileProductionLibraryKotlinJs" }]
+    },
+    "pack": {
+      "command": "evenhub pack app.json dist -o chtipasse.ehpk --sdk-ver 0.0.16",
+      "options": { "cwd": "{projectRoot}" },
+      "cache": true,
+      "inputs": ["default", "^production"],
+      "outputs": ["{projectRoot}/chtipasse.ehpk"],
+      "dependsOn": ["build"]
+    },
+    "serve": {
+      "command": "vite",
+      "options": { "cwd": "{projectRoot}" },
+      "continuous": true,
+      "dependsOn": [{ "projects": [":web"], "target": "compileProductionLibraryKotlinJs" }]
+    },
+    "simulate": {
+      "command": "until curl -sf -o /dev/null http://localhost:5173; do sleep 0.5; done; evenhub-simulator http://localhost:5173",
+      "options": { "cwd": "{projectRoot}" },
+      "dependsOn": ["serve"]
+    },
+    "qr": {
+      "command": "evenhub qr --port 5173 --external",
+      "options": { "cwd": "{projectRoot}" }
+    }
+  }
+}

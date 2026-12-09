@@ -14,11 +14,11 @@ export class CoreClient {
   private nextId = 1
 
   constructor() {
-    this.worker.onmessage = (event: MessageEvent<CoreResponse>) => {
+    this.worker.addEventListener('message', (event: MessageEvent<CoreResponse>) => {
       const resolve = this.pending.get(event.data.id)
       this.pending.delete(event.data.id)
       resolve?.(event.data)
-    }
+    })
   }
 
   /** Downloads and indexes the timetable unless it is already in memory */

@@ -3,7 +3,7 @@
 import { prepareTimetable, runChti } from '@chtipasse/core'
 import type { CoreRequest, CoreResponse } from './protocol.ts'
 
-self.onmessage = (event: MessageEvent<CoreRequest>) => {
+self.addEventListener('message', (event: MessageEvent<CoreRequest>) => {
   const request = event.data
   const start = performance.now()
   let response: CoreResponse
@@ -24,4 +24,4 @@ self.onmessage = (event: MessageEvent<CoreRequest>) => {
     response = { id: request.id, ok: false, error: String(error), elapsedMs: performance.now() - start }
   }
   self.postMessage(response)
-}
+})
