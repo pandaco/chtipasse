@@ -4,7 +4,7 @@ package fr.chtipasse.web
 
 import fr.chtipasse.adapters.bikeshare.GbfsFeed
 import fr.chtipasse.adapters.favorites.FileFavoritesStore
-import fr.chtipasse.adapters.fetch
+import fr.chtipasse.adapters.fetchWithin
 import fr.chtipasse.adapters.gtfs.GtfsCache
 import fr.chtipasse.adapters.realtime.GtfsRealtimeFeed
 import fr.chtipasse.application.ChtiError
@@ -33,6 +33,12 @@ private const val FAVORITES_FILE = "/config/chtipasse/favoris"
 
 private val profile = NetworkProfile.ILEVIA
 
+/**
+ * How long the feeds an answer can do without are waited for: without real time, the scheduled
+ * departures; without V'Lille, a warning. The real-time server sometimes takes tens of seconds.
+ */
+private const val OPTIONAL_FEED_TIMEOUT_MS = 8_000
+
 /** Timetable kept in memory between commands, for as long as the page lives */
 private val gtfs by lazy { GtfsCache(CACHE_DIRECTORY, profile.gtfsUrl) }
 
@@ -48,8 +54,8 @@ class ChtiRun(val exit: Int, val out: String, val err: String)
 fun runChti(args: Array<String>, nowSeconds: Double? = null): ChtiRun {
     val clock = Clock { nowSeconds?.toLong() ?: (Date.now() / 1000).toLong() }
     val favorites = FileFavoritesStore(FAVORITES_FILE)
-    val bikeShare = GbfsFeed { fetch("${profile.bikeShareUrl}/$it") }
-    val realtime = GtfsRealtimeFeed { fetch(profile.realtimeUrl) }
+    val bikeShare = GbfsFeed { fetchWithin("${profile.bikeShareUrl}/$it", OPTIONAL_FEED_TIMEOUT_MS) }
+    val realtime = GtfsRealtimeFeed { fetchWithin(profile.realtimeUrl, OPTIONAL_FEED_TIMEOUT_MS) }
     val services = ChtiServices(
         departures = GetDepartures(gtfs.timetable, gtfs, realtime, clock, profile),
         stopBoard = GetStopBoard(gtfs.timetable, gtfs, realtime, clock, profile),
@@ -93,7 +99,7 @@ private val systemClock = Clock { (Date.now() / 1000).toLong() }
 
 /** Kept between calls: it holds the V'Lille stations for a few minutes, not one download per letter */
 private val suggestQuery by lazy {
-    val bikeShare = GbfsFeed { fetch("${profile.bikeShareUrl}/$it") }
+    val bikeShare = GbfsFeed { fetchWithin("${profile.bikeShareUrl}/$it", OPTIONAL_FEED_TIMEOUT_MS) }
     SuggestQuery(gtfs.timetable, bikeShare, FileFavoritesStore(FAVORITES_FILE), systemClock)
 }
 

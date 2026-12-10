@@ -2,7 +2,7 @@
 // phone page edits the favorites both read
 import { waitForEvenAppBridge } from '@evenrealities/even_hub_sdk'
 import { CoreClient } from './core/client.ts'
-import { demoFavorites, FAVORITES_KEY, parseFavorites, serializeFavorites, type Favorite } from './favorites.ts'
+import { commandArgs, demoFavorites, FAVORITES_KEY, parseFavorites, serializeFavorites, type Favorite } from './favorites.ts'
 import { GlassesApp, type Navigation } from './glasses/app.ts'
 import { chooseLang, LANG_KEY, parseLangChoice, strings } from './i18n.ts'
 import { PhonePage } from './phone/page.ts'
@@ -68,6 +68,16 @@ timetable.catch(() => undefined)
 app = new GlassesApp(bridge, core, timetable, () => favorites, t)
 await app.start(restored)
 say(`${favorites.length} favorites`)
+
+// A first answer at a big station reads the timetable of each of its lines, seconds on a phone:
+// the favorites' answers are asked once ahead, so that opening one from the home is quick
+void timetable
+  .then(async () => {
+    const started = performance.now()
+    for (const command of favorites.flatMap((f) => f.commands)) await core.run(commandArgs(command)).catch(() => undefined)
+    say(`favorites read ahead in ${((performance.now() - started) / 1000).toFixed(1)} s`)
+  })
+  .catch(() => undefined)
 
 // The phone page shares this page with the glasses: a saved change shows on them at once
 const phone = new PhonePage(document.getElementById('phone')!, favorites, !stored, core, phoneStrings[lang], async (edited) => {

@@ -69,6 +69,21 @@ actual fun fetch(url: String): ByteArray? = try {
     null
 }
 
+/**
+ * Comme [fetch], mais dans le navigateur la réponse est abandonnée après [timeoutMs] : pour les flux
+ * dont on peut se passer (temps réel, V'Lille), mieux vaut répondre sans eux que faire attendre
+ */
+fun fetchWithin(url: String, timeoutMs: Int): ByteArray? =
+    if (isNode || !(url.startsWith("http://") || url.startsWith("https://"))) {
+        fetch(url)
+    } else {
+        try {
+            browserDownload(url, timeoutMs)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
 private fun nodeDownload(url: String): ByteArray = bytesOf(
     ChildProcess.execFileSync(
         nodeProcess.execPath as String,
@@ -78,11 +93,11 @@ private fun nodeDownload(url: String): ByteArray = bytesOf(
 )
 
 /** XMLHttpRequest synchrone : seul un Web Worker y accepte une réponse binaire et un délai */
-private fun browserDownload(url: String): ByteArray? {
+private fun browserDownload(url: String, timeoutMs: Int = 30_000): ByteArray? {
     val request: dynamic = js("new XMLHttpRequest()")
     request.open("GET", url, false)
     request.responseType = "arraybuffer"
-    request.timeout = 30_000
+    request.timeout = timeoutMs
     request.send()
     val status = request.status as Int
     if (status !in 200..299) return null
