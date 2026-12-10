@@ -105,6 +105,41 @@ select {
   text-align: center;
 }
 
+.pair {
+  display: flex;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.guide h2 {
+  margin: 24px 0 8px;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.guide p {
+  margin: 0 0 8px;
+}
+
+.guide .lead {
+  color: var(--color-text-dim);
+}
+
+.examples {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.examples li {
+  margin-top: 6px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--color-input-bg);
+  font-size: 15px;
+}
+
 .label {
   display: block;
   margin: 24px 0 8px;
@@ -240,4 +275,16 @@ select {
   .proposal:hover {
     opacity: 0.7;
   }
+}
+
+.guide .version {
+  margin-top: 32px;
+}
+
+.address {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: var(--color-text-dim);
+  user-select: all;
+  -webkit-user-select: all;
 }

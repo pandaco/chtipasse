@@ -1,6 +1,7 @@
 // Phone page wording in French and English. The question steps and proposals come from the core,
 // in French: the usual steps are translated (shared with the glasses), the stop and line names need not be.
 import { strings, type Lang } from '../i18n.ts'
+import { about, help, type Guide } from './guide.ts'
 
 export interface PhoneStrings {
   title: string
@@ -35,6 +36,9 @@ export interface PhoneStrings {
   /** « Système »: the phone's own language or theme */
   systemLanguage: string
   theme: string
+  help: Guide
+  about: Guide
+  close: string
   lightTheme: string
   darkTheme: string
 }
@@ -76,6 +80,9 @@ const fr: PhoneStrings = {
   language: 'Langue',
   systemLanguage: 'Système',
   theme: 'Thème',
+  help: help.fr,
+  about: about.fr,
+  close: 'Fermer',
   lightTheme: 'Clair',
   darkTheme: 'Sombre',
 }
@@ -117,6 +124,9 @@ const en: PhoneStrings = {
   language: 'Language',
   systemLanguage: 'System',
   theme: 'Theme',
+  help: help.en,
+  about: about.en,
+  close: 'Close',
   lightTheme: 'Light',
   darkTheme: 'Dark',
 }

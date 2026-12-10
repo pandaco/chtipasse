@@ -4,7 +4,6 @@ import type { ImageContainerProperty, ListContainerProperty, TextContainerProper
 import { favoritePictogram, summaryOf, type Favorite, type Pictogram } from '../favorites.ts'
 import type { Answer } from '../format.ts'
 import type { Strings } from '../i18n.ts'
-import { VERSION } from '../version.ts'
 import { PICTOGRAM_SIZE, ROW_ICON, rowPictogramPng } from './pictograms.ts'
 import { LIST_HEAD, LIST_LEFT, RADAR_HALF, RADAR_SIZE } from './radar-draw.ts'
 import type { SearchEntry } from './search.ts'
@@ -116,7 +115,7 @@ export function homePage(favorites: Favorite[], selected: number, t: Strings): P
   const pages = Math.max(1, Math.ceil(favorites.length / ROWS_PER_PAGE))
   const texts = [
     eventLayer(),
-    text(HOME.header.id, HOME.header.name, 8, 0, 470, 36, `${t.favorites}   v${VERSION}`),
+    text(HOME.header.id, HOME.header.name, 8, 0, 470, 36, t.favorites),
     { ...text(HOME.pager.id, HOME.pager.name, 496, 0, 80, 36, pages > 1 ? `${page + 1}/${pages}` : ''), textColor: DIM },
     ...(rows.length > 0
       ? rows.map((content, i) => text(HOME.row(i).id, HOME.row(i).name, 66, rowY(i), 500, 62, content))

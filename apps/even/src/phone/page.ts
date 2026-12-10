@@ -5,6 +5,7 @@ import type { Suggestions } from '../core/protocol.ts'
 import { favoritePictogram, nameProblem, phraseOf, summaryOf, type Favorite, type Pictogram } from '../favorites.ts'
 import { choiceLabel, type LangChoice } from '../i18n.ts'
 import { VERSION } from '../version.ts'
+import type { Guide } from './guide.ts'
 import type { PhoneStrings } from './strings.ts'
 import { applyTheme, type ThemeChoice } from './theme.ts'
 
@@ -22,6 +23,7 @@ type View =
   | { kind: 'list' }
   | { kind: 'favorite'; draft: Draft; error?: string }
   | { kind: 'question'; draft: Draft; question: number | null; text: string; error?: string }
+  | { kind: 'guide'; guide: 'help' | 'about' }
 
 type Child = Node | string | null | undefined | false
 
@@ -74,6 +76,7 @@ export class PhonePage {
     const view = this.view
     if (view.kind === 'list') this.root.replaceChildren(this.list())
     else if (view.kind === 'favorite') this.root.replaceChildren(this.favorite(view.draft, view.error))
+    else if (view.kind === 'guide') this.root.replaceChildren(this.guide(this.t[view.guide], view.guide === 'about'))
     else this.root.replaceChildren(this.question(view))
   }
 
@@ -135,7 +138,30 @@ export class PhonePage {
       h('button', { className: 'primary', onclick: () => this.go({ kind: 'favorite', draft: { index: null, name: '', commands: [] } }) }, t.addFavorite),
       this.languagePicker(),
       this.themePicker(),
-      h('p', { className: 'caption version' }, `Chtipasse ${VERSION}`),
+      h(
+        'div',
+        { className: 'pair' },
+        h('button', { className: 'secondary', onclick: () => this.go({ kind: 'guide', guide: 'help' }) }, t.help.title),
+        h('button', { className: 'secondary', onclick: () => this.go({ kind: 'guide', guide: 'about' }) }, t.about.title),
+      ),
+    )
+  }
+
+  /** Help or About: sections of text, examples apart; About ends with the version */
+  private guide(guide: Guide, withVersion: boolean): HTMLElement {
+    return h(
+      'section',
+      { className: 'guide' },
+      h('header', { className: 'bar' }, h('button', { className: 'link', onclick: () => this.go({ kind: 'list' }) }, `← ${this.t.close}`)),
+      h('h1', {}, guide.title),
+      h('p', { className: 'lead' }, guide.intro),
+      ...guide.sections.flatMap((s) => [
+        h('h2', {}, s.title),
+        ...s.paragraphs.map((p) => h('p', {}, p)),
+        s.examples && h('ul', { className: 'examples' }, ...s.examples.map((e) => h('li', {}, e))),
+        s.address && h('p', { className: 'address' }, s.address),
+      ]),
+      withVersion && h('p', { className: 'caption version' }, `Chtipasse ${VERSION}`),
     )
   }
 
