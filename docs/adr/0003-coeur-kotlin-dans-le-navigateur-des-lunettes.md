@@ -1,6 +1,6 @@
 # Le cœur Kotlin exécuté dans le navigateur de l'appli lunettes
 
-L'appli pour les lunettes Even Realities G2 (`apps/g2`) est une page web exécutée par l'appli Even Hub du téléphone. Elle n'a pas son propre moteur : elle exécute le cœur Kotlin, compilé pour le navigateur (`libs/web`), dans un Web Worker, et lit sa sortie JSON du contrat pour la mettre en forme sur les lunettes, en français et en anglais. C'est le seul moyen de garder une implémentation unique validée par le contrat (ADR 0001) sans ajouter de serveur. Le Web Worker est imposé par les ports synchrones (ADR 0002) : le navigateur n'autorise les téléchargements synchrones que dans un worker.
+L'appli pour les lunettes Even Realities G2 (`apps/even`) est une page web exécutée par l'appli Even Hub du téléphone. Elle n'a pas son propre moteur : elle exécute le cœur Kotlin, compilé pour le navigateur (`libs/web`), dans un Web Worker, et lit sa sortie JSON du contrat pour la mettre en forme sur les lunettes, en français et en anglais. C'est le seul moyen de garder une implémentation unique validée par le contrat (ADR 0001) sans ajouter de serveur. Le Web Worker est imposé par les ports synchrones (ADR 0002) : le navigateur n'autorise les téléchargements synchrones que dans un worker.
 
 ## Options écartées
 

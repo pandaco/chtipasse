@@ -1,5 +1,5 @@
 // Browser composition root: the chti command of the Kotlin core, exported as an ES module for the
-// Even Realities G2 glasses app (apps/g2), which runs it in a Web Worker (see ADR 0003).
+// Even Realities G2 glasses app (apps/even), which runs it in a Web Worker (see ADR 0003).
 plugins {
     kotlin("multiplatform") // version provided by buildSrc
 }
@@ -7,7 +7,7 @@ plugins {
 kotlin {
     js {
         // Node environment on purpose: it only drives Gradle's run and test tasks, while the emitted ES
-        // modules are the same, and it spares webpack and Karma. apps/g2 bundles them with Vite.
+        // modules are the same, and it spares webpack and Karma. apps/even bundles them with Vite.
         nodejs()
         useEsModules()
         binaries.library()

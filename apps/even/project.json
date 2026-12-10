@@ -1,8 +1,8 @@
 {
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "name": "g2",
+  "name": "even",
   "projectType": "application",
-  "tags": ["scope:g2", "layer:app"],
+  "tags": ["scope:even", "layer:app"],
   "implicitDependencies": [":web"],
   "targets": {
     "typecheck": {

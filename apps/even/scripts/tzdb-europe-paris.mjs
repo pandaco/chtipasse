@@ -1,5 +1,5 @@
 // Regenerates src/core/tzdb-europe-paris.json from the @js-joda/timezone copy the Kotlin build uses.
-// Run after upgrading js-joda-timezone: node apps/g2/scripts/tzdb-europe-paris.mjs
+// Run after upgrading js-joda-timezone: node apps/even/scripts/tzdb-europe-paris.mjs
 //
 // Why: on its first TimeZone.of, kotlinx-datetime builds the rules of every zone in the database,
 // with emulated 64-bit arithmetic. That costs ~0.8 s on a Mac and several seconds on a phone, for a

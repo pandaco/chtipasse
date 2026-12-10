@@ -14,7 +14,7 @@
   },
   "workspaces": [
     "apps/mcp",
-    "apps/g2"
+    "apps/even"
   ],
   "nx": {
     "includedScripts": [],
