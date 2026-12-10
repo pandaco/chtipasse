@@ -10,6 +10,11 @@ Ensemble des lignes, arrêts et stations vélos d'un territoire, décrit par ses
 _Avoid_ : Opérateur, Ilévia (c'est un réseau parmi d'autres)
 _En_ : Network
 
+**Métropole lilloise** :
+Territoire couvert par le réseau de Lille : Lille et les communes qui l'entourent (Roubaix, Tourcoing, Villeneuve-d'Ascq…), dans le nord de la France.
+_Avoid_ : Grande ville, Lille (quand on parle de tout le territoire)
+_En_ : Lille metropolitan area
+
 **Ligne** :
 Service identifié par un nom court affiché aux voyageurs (« 10 », « TRAM », « M1 ») et un mode.
 _Avoid_ : Route
