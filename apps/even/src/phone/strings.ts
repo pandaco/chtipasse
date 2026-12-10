@@ -30,6 +30,7 @@ export interface PhoneStrings {
   noQuestion: string
   commandErrors: Record<'empty' | 'not_understood' | 'nearby' | 'incomplete', string>
   steps: Record<string, string>
+  choiceWords: [RegExp, string][]
   language: string
   /** « Système »: the phone's own language or theme */
   systemLanguage: string
@@ -71,6 +72,7 @@ const fr: PhoneStrings = {
     incomplete: 'Question incomplète : choisissez parmi les propositions.',
   },
   steps: strings.fr.steps,
+  choiceWords: strings.fr.choiceWords,
   language: 'Langue',
   systemLanguage: 'Système',
   theme: 'Thème',
@@ -111,6 +113,7 @@ const en: PhoneStrings = {
     incomplete: 'Incomplete question: pick from the proposals.',
   },
   steps: strings.en.steps,
+  choiceWords: strings.en.choiceWords,
   language: 'Language',
   systemLanguage: 'System',
   theme: 'Theme',

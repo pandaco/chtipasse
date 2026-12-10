@@ -1,7 +1,7 @@
 // Search on the glasses, without a keyboard: the core's proposals become a list, one step at a
 // time (mode, line, stop, direction), turned in pages when they outnumber what a list holds.
 import type { Suggestions } from '../core/protocol.ts'
-import type { Strings } from '../i18n.ts'
+import { choiceLabel, type Strings } from '../i18n.ts'
 
 /** Items a glasses list holds, and bytes an item may take */
 export const LIST_MAX = 20
@@ -36,7 +36,7 @@ export function searchEntries(suggestions: Suggestions, runnable: boolean, page:
   if (runnable) entries.push({ label: t.showDepartures, action: { kind: 'run' } })
   if (shown > 0) entries.push({ label: t.previous, action: { kind: 'page', page: shown - 1 } })
   for (const item of suggestions.items.slice(shown * size, (shown + 1) * size)) {
-    entries.push({ label: listLabel(item.label), action: { kind: 'choose', text: item.text } })
+    entries.push({ label: listLabel(choiceLabel(item.label, t)), action: { kind: 'choose', text: item.text } })
   }
   if (shown < pages - 1) entries.push({ label: t.more, action: { kind: 'page', page: shown + 1 } })
   if (entries.length === 0) entries.push({ label: t.back, action: { kind: 'back' } })

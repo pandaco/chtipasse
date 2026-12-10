@@ -3,7 +3,7 @@
 import type { CoreClient } from '../core/client.ts'
 import type { Suggestions } from '../core/protocol.ts'
 import { favoritePictogram, nameProblem, phraseOf, summaryOf, type Favorite, type Pictogram } from '../favorites.ts'
-import type { LangChoice } from '../i18n.ts'
+import { choiceLabel, type LangChoice } from '../i18n.ts'
 import { VERSION } from '../version.ts'
 import type { PhoneStrings } from './strings.ts'
 import { applyTheme, type ThemeChoice } from './theme.ts'
@@ -57,11 +57,17 @@ export class PhonePage {
     private readonly saveTheme: (choice: ThemeChoice) => Promise<void>,
   ) {}
 
-  /** Another language chosen: the page follows at once */
-  setLanguage(language: LangChoice, t: PhoneStrings): void {
+  /** Another language chosen: the page follows at once, the demo favorites too while they show */
+  setLanguage(language: LangChoice, t: PhoneStrings, demo: Favorite[]): void {
     this.language = language
     this.t = t
+    if (this.demo) this.favorites = demo
     this.render()
+  }
+
+  /** True while the demo favorites show, none of the user's saved yet */
+  get showsDemo(): boolean {
+    return this.demo
   }
 
   render(): void {
@@ -310,7 +316,7 @@ export class PhonePage {
       step.textContent = this.t.steps[suggestions.step] ?? suggestions.step
       list.replaceChildren(
         ...suggestions.items.map((item) =>
-          h('li', {}, h('button', { className: 'proposal', onclick: () => choose(item.text) }, item.label)),
+          h('li', {}, h('button', { className: 'proposal', onclick: () => choose(item.text) }, choiceLabel(item.label, this.t))),
         ),
       )
     }, SUGGEST_DELAY_MS)

@@ -26,6 +26,8 @@ export interface Strings {
   nearbyModes: string[]
   /** The core's question steps (« Quel arrêt ? »…), translated when the core's French is not wanted */
   steps: Record<string, string>
+  /** The core's French words at the start of a proposal (« Métro 1 », « Vélo (V'Lille) »), in this language */
+  choiceWords: [RegExp, string][]
   realtime: string
   scheduled: string
   scheduledOnly: string
@@ -63,6 +65,7 @@ const fr: Strings = {
   nearbyModes: ['Bus', 'Tram', 'Métro', "V'Lille"],
   // The app says « vous »: the core's first step says « tu »
   steps: { 'Que cherches-tu ?': 'Que cherchez-vous ?' },
+  choiceWords: [],
   realtime: 'temps réel',
   scheduled: 'prévu',
   scheduledOnly: 'horaires prévus seulement',
@@ -96,6 +99,10 @@ const en: Strings = {
   noPositionHelp: 'Allow location access\nfor Chtipasse in the Even app',
   nothingNear: 'Nothing within 1 km',
   nearbyModes: ['Bus', 'Tram', 'Metro', "V'Lille"],
+  choiceWords: [
+    [/^Métro\b/u, 'Metro'],
+    [/^Vélo \(V'Lille\)/u, "Bike (V'Lille)"],
+  ],
   steps: {
     'Que cherches-tu ?': 'What are you looking for?',
     'Quelle ligne ?': 'Which line?',
@@ -156,4 +163,11 @@ export function parseLangChoice(stored: string): LangChoice {
 
 export function chooseLang(choice: LangChoice, locale: string | undefined): Lang {
   return choice === 'system' ? detectLang(locale) : choice
+}
+
+/** A proposal's label in this language: an emoji in front is kept, the core's first words translated */
+export function choiceLabel(label: string, t: Pick<Strings, 'choiceWords'>): string {
+  const [, lead = '', text = label] = /^([^\p{L}\p{N}]*)(.*)$/su.exec(label) ?? []
+  const translated = t.choiceWords.reduce((s, [word, said]) => s.replace(word, said), text)
+  return lead + translated
 }

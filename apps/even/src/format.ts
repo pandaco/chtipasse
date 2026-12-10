@@ -14,7 +14,7 @@ import type {
   Warning,
 } from './core/responses.ts'
 import type { Pictogram } from './favorites.ts'
-import type { Strings } from './i18n.ts'
+import { choiceLabel, type Strings } from './i18n.ts'
 
 /** What the answer view shows */
 export interface Answer {
@@ -72,7 +72,7 @@ function departures(r: DeparturesResponse, t: Strings): Answer {
       : r.stops.flatMap((s) => [clip(s.name), ...directionLines(s.directions, t)])
   return {
     pictogram: r.line.mode,
-    title: r.line.label,
+    title: choiceLabel(r.line.label, t),
     subtitle: r.stops.length === 1 && first ? first.name : '',
     body: fit(lines),
     note: timesNote(r.warnings, t),
@@ -81,7 +81,7 @@ function departures(r: DeparturesResponse, t: Strings): Answer {
 
 function stopDepartures(r: StopDeparturesResponse, t: Strings): Answer {
   const lines = r.lines.flatMap((l) => [
-    l.line.label,
+    choiceLabel(l.line.label, t),
     ...l.directions.map((d) => {
       const times = d.departures.slice(0, 2).map((dep) => departureTime(dep, t))
       return `  → ${clip(d.headsign, 22)}   ${times.join('   ') || t.noDeparture}`
@@ -96,9 +96,9 @@ function stopDepartures(r: StopDeparturesResponse, t: Strings): Answer {
   }
 }
 
-function stops(r: StopsResponse): Answer {
+function stops(r: StopsResponse, t: Strings): Answer {
   const lines = r.directions.flatMap((d) => [`→ ${clip(d.headsign)}`, `   ${clip(d.stops.join(', '), 44)}`])
-  return { pictogram: r.line.mode, title: r.line.label, subtitle: '', body: fit(lines), note: '' }
+  return { pictogram: r.line.mode, title: choiceLabel(r.line.label, t), subtitle: '', body: fit(lines), note: '' }
 }
 
 /**
@@ -187,7 +187,7 @@ export function formatNearby(
         const lines = stop.lines.filter((l) => l.mode === mode)
         return lines.map((line) => {
           const directions = departuresOf(stop.id, line.id) ?? []
-          const header = `${clip(stop.name, 24)} · ${line.label}   ${distance(stop.distance_m)}`
+          const header = `${clip(stop.name, 24)} · ${choiceLabel(line.label, t)}   ${distance(stop.distance_m)}`
           return [
             header,
             ...directions.map((d) => {
@@ -228,13 +228,13 @@ const recapDirection = (label: string, stop: string, d: Direction, t: Strings) =
 export function recapLines(response: ChtiResponse, command: string, t: Strings): string[] {
   switch (response.type) {
     case 'departures':
-      return response.stops.flatMap((s) => s.directions.map((d) => recapDirection(response.line.label, s.name, d, t)))
+      return response.stops.flatMap((s) => s.directions.map((d) => recapDirection(choiceLabel(response.line.label, t), s.name, d, t)))
     case 'stop_departures':
-      return response.lines.flatMap((l) => l.directions.map((d) => recapDirection(l.line.label, response.stop.name, d, t)))
+      return response.lines.flatMap((l) => l.directions.map((d) => recapDirection(choiceLabel(l.line.label, t), response.stop.name, d, t)))
     case 'bike_stations':
       return response.stations.map((s) => `V'Lille ${clip(s.name, 18)}   ${availability(s, response.mode, t)}`)
     case 'stops':
-      return [`${response.line.label}   ${t.noDeparture}`]
+      return [`${choiceLabel(response.line.label, t)}   ${t.noDeparture}`]
     case 'nearby':
       return []
     case 'error':
@@ -274,7 +274,7 @@ export function formatAnswer(response: ChtiResponse, t: Strings): Answer {
     case 'stop_departures':
       return stopDepartures(response, t)
     case 'stops':
-      return stops(response)
+      return stops(response, t)
     case 'bike_stations':
       return bikeStations(response, t)
     case 'nearby':

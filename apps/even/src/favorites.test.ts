@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   commandArgs,
   DEMO_FAVORITES,
+  demoFavorites,
   favoritePictogram,
   nameProblem,
   parseFavorites,
@@ -47,6 +48,7 @@ describe('favorites', () => {
     expect(parseFavorites('')).toBe(DEMO_FAVORITES)
     expect(parseFavorites('not json')).toBe(DEMO_FAVORITES)
     expect(parseFavorites('{"name":"x"}')).toBe(DEMO_FAVORITES)
+    expect(parseFavorites('', demoFavorites('en')).map((f) => f.name)).toEqual(['Work', 'Bike home', 'Lille Flandres', 'Rihour'])
   })
 
   it('drop malformed entries but keep an empty list', () => {

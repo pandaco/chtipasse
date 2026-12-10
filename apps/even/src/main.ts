@@ -2,7 +2,7 @@
 // phone page edits the favorites both read
 import { waitForEvenAppBridge } from '@evenrealities/even_hub_sdk'
 import { CoreClient } from './core/client.ts'
-import { FAVORITES_KEY, parseFavorites, serializeFavorites, type Favorite } from './favorites.ts'
+import { demoFavorites, FAVORITES_KEY, parseFavorites, serializeFavorites, type Favorite } from './favorites.ts'
 import { GlassesApp, type Navigation } from './glasses/app.ts'
 import { chooseLang, LANG_KEY, parseLangChoice, strings } from './i18n.ts'
 import { PhonePage } from './phone/page.ts'
@@ -40,11 +40,19 @@ const bridge = await waitForEvenAppBridge()
 say(`Chtipasse ${VERSION}`)
 const theme = parseThemeChoice(await bridge.getLocalStorage(THEME_KEY))
 applyTheme(theme)
-const language = parseLangChoice(await bridge.getLocalStorage(LANG_KEY))
+// Development only, for the simulator and the store screenshots: ?lang=en forces a language,
+// ?at=50.6366,3.0630 a position (the simulator has no GPS)
+const devParams = import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams()
+const devAt = devParams.get('at')?.split(',').map(Number)
+if (devAt?.length === 2 && devAt.every(Number.isFinite)) {
+  const [latitude, longitude] = devAt as [number, number]
+  bridge.getAppLocation = async () => ({ latitude, longitude })
+}
+const language = parseLangChoice(devParams.get('lang') ?? (await bridge.getLocalStorage(LANG_KEY)))
 const lang = chooseLang(language, navigator.language)
 const t = strings[lang]
 const stored = await bridge.getLocalStorage(FAVORITES_KEY)
-let favorites: Favorite[] = parseFavorites(stored)
+let favorites: Favorite[] = parseFavorites(stored, demoFavorites(lang))
 
 const core = new CoreClient()
 const timetable = core.prepare().then(
@@ -69,7 +77,8 @@ const phone = new PhonePage(document.getElementById('phone')!, favorites, !store
 }, language, async (choice) => {
   if (!(await bridge.setLocalStorage(LANG_KEY, choice))) say('language not saved')
   const chosen = chooseLang(choice, navigator.language)
-  phone.setLanguage(choice, phoneStrings[chosen])
+  phone.setLanguage(choice, phoneStrings[chosen], demoFavorites(chosen))
+  if (phone.showsDemo) favorites = demoFavorites(chosen)
   await app?.setStrings(strings[chosen])
 }, theme, async (choice) => {
   if (!(await bridge.setLocalStorage(THEME_KEY, choice))) say('theme not saved')

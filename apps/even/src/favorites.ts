@@ -19,6 +19,18 @@ export const DEMO_FAVORITES: Favorite[] = [
   { name: 'Rihour', commands: ['velo rihour'] },
 ]
 
+/** The same demo for English speakers: the searches stay in the core's words, the names do not */
+const DEMO_FAVORITES_EN: Favorite[] = [
+  { name: 'Work', commands: DEMO_FAVORITES[0]!.commands },
+  { name: 'Bike home', commands: DEMO_FAVORITES[1]!.commands },
+  { name: 'Lille Flandres', commands: DEMO_FAVORITES[2]!.commands },
+  { name: 'Rihour', commands: DEMO_FAVORITES[3]!.commands },
+]
+
+export function demoFavorites(lang: 'fr' | 'en'): Favorite[] {
+  return lang === 'fr' ? DEMO_FAVORITES : DEMO_FAVORITES_EN
+}
+
 /** Splits a search into chti arguments; the core asks for JSON output */
 export function commandArgs(command: string): string[] {
   return ['--json', ...command.trim().split(/\s+/).filter(Boolean)]
@@ -57,11 +69,11 @@ export function summaryOf(favorite: Favorite): string {
 }
 
 /** Reads stored favorites; nothing stored (or unreadable) means the demo ones */
-export function parseFavorites(stored: string | null | undefined): Favorite[] {
-  if (!stored) return DEMO_FAVORITES
+export function parseFavorites(stored: string | null | undefined, demo = DEMO_FAVORITES): Favorite[] {
+  if (!stored) return demo
   try {
     const parsed = JSON.parse(stored) as unknown
-    if (!Array.isArray(parsed)) return DEMO_FAVORITES
+    if (!Array.isArray(parsed)) return demo
     return parsed.filter(
       (f): f is Favorite =>
         typeof f?.name === 'string' &&
@@ -70,7 +82,7 @@ export function parseFavorites(stored: string | null | undefined): Favorite[] {
         f.commands.every((c: unknown) => typeof c === 'string'),
     )
   } catch {
-    return DEMO_FAVORITES
+    return demo
   }
 }
 
