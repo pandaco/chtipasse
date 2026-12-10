@@ -110,7 +110,7 @@ describe('formatAnswer', () => {
     const a = formatNearby(tramOnly, (stopId, lineId) => (stopId === flandres.id && lineId === '71' ? victoire : undefined), fr)
     const lines = a.body.split('\n')
     expect(a.pictogram).toBe('tram')
-    expect(lines[0]).toMatch(/^Gare Lille Flandres · Tram {3}\d+ m$/)
+    expect(lines[0]).toMatch(/^Gare Lille Flandres · Tram · \d+ m$/)
     expect(lines[1]).toMatch(/^ {3}→ .+ {3}.+ [●○]/)
     expect(lines).toContain('')
     expect(lines.at(-1)).toMatch(/^Gare Lille Flandres · Tram/)

@@ -217,7 +217,7 @@ export function formatNearby(
         const lines = stop.lines.filter((l) => l.mode === mode)
         return lines.map((line) => {
           const directions = departuresOf(stop.id, line.id) ?? []
-          const header = `${clip(stop.name, 24)} · ${choiceLabel(line.label, t)}   ${distance(stop.distance_m)}`
+          const header = `${clip(stop.name, 24)} · ${choiceLabel(line.label, t)} · ${distance(stop.distance_m)}`
           return [header, ...directions.map((d): Row => [`   → ${d.headsign}`, ...times(d, 2, t)])]
         })
       }),
