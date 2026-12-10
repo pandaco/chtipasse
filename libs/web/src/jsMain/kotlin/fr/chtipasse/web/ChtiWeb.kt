@@ -10,18 +10,21 @@ import fr.chtipasse.adapters.realtime.GtfsRealtimeFeed
 import fr.chtipasse.application.ChtiError
 import fr.chtipasse.application.Clock
 import fr.chtipasse.application.CommandLine
-import fr.chtipasse.application.FindFavorite
 import fr.chtipasse.application.FavoritesFile
+import fr.chtipasse.application.FindFavorite
 import fr.chtipasse.application.FindNearby
 import fr.chtipasse.application.GetBikeStations
 import fr.chtipasse.application.GetDepartures
 import fr.chtipasse.application.GetStopBoard
 import fr.chtipasse.application.InterpretUtterance
 import fr.chtipasse.application.ListFavorites
+import fr.chtipasse.application.NearbyMode
 import fr.chtipasse.application.NetworkProfile
 import fr.chtipasse.application.Notices
 import fr.chtipasse.application.SuggestQuery
 import fr.chtipasse.application.UpdateTimetable
+import fr.chtipasse.domain.Position
+import fr.chtipasse.domain.TransportMode
 import fr.chtipasse.presentation.Chti
 import fr.chtipasse.presentation.ChtiServices
 import fr.chtipasse.presentation.Console
@@ -149,4 +152,52 @@ fun favoriteCommand(text: String): FavoriteCommand {
     } catch (_: ChtiError) {
         FavoriteCommand(null, "incomplete")
     }
+}
+
+/**
+ * A stop or V'Lille station placed on the glasses' Radar: [kind] is bus, tram, metro (the heaviest
+ * mode serving the stop) or velo; [bikes] and [docks] only for a station, null when unknown
+ */
+@JsExport
+class WebPlace(
+    val id: String,
+    val name: String,
+    val kind: String,
+    val latitude: Double,
+    val longitude: Double,
+    val distance: Int,
+    val bikes: Int?,
+    val docks: Int?,
+)
+
+/**
+ * The [count] nearest stops of each mode and V'Lille stations around a position, with their
+ * coordinates, which `chti autour` does not give: the Radar draws them where they are. Kept out
+ * of the command's JSON so the behaviour contract stays as it is.
+ */
+@JsExport
+fun radarPlaces(latitude: Double, longitude: Double, count: Int): Array<WebPlace> {
+    val bikeShare = GbfsFeed { fetchWithin("${profile.bikeShareUrl}/$it", OPTIONAL_FEED_TIMEOUT_MS) }
+    val nearby = FindNearby(gtfs.timetable, gtfs, bikeShare, systemClock)
+    val position = Position(latitude, longitude)
+    val places = LinkedHashMap<String, WebPlace>()
+    for (mode in listOf(NearbyMode.METRO, NearbyMode.TRAM, NearbyMode.BUS)) {
+        for (near in nearby.execute(position, count, mode).stops) {
+            val at = near.stop.position ?: continue
+            if (near.stop.id in places) continue
+            val kind = when {
+                near.lines.any { it.mode == TransportMode.METRO } -> "metro"
+                near.lines.any { it.mode == TransportMode.TRAM } -> "tram"
+                else -> "bus"
+            }
+            places[near.stop.id] = WebPlace(near.stop.id, near.stop.name, kind, at.latitude, at.longitude, near.distance, null, null)
+        }
+    }
+    for (near in nearby.execute(position, count, NearbyMode.BIKE).stations.orEmpty()) {
+        val at = near.station.position ?: continue
+        val status = near.station.status
+        places["velo:${near.station.id}"] =
+            WebPlace(near.station.id, near.station.name, "velo", at.latitude, at.longitude, near.distance, status?.bikes, status?.docks)
+    }
+    return places.values.toTypedArray()
 }
