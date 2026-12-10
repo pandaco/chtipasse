@@ -173,17 +173,33 @@ function distance(meters: number): string {
   return meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`
 }
 
-/** Whole blocks, a blank line between them, as many as the body holds, in [spec]'s columns */
+/**
+ * Blocks, a blank line between them, in [spec]'s columns: as many as the body holds with their
+ * first line under the header, so that no stop or line is left out for want of room; the lines
+ * left are then given to the blocks in order
+ */
 function blocks(entries: Row[][], spec: Column[], max = BODY_LINES): string {
-  const lines: Row[] = []
+  const shown: number[] = []
+  let used = 0
   for (const entry of entries) {
-    const next = lines.length === 0 ? entry : ['', ...entry]
-    if (lines.length + next.length > max) break
-    lines.push(...next)
+    const least = Math.min(entry.length, 2) + (shown.length > 0 ? 1 : 0)
+    if (used + least > max) break
+    shown.push(Math.min(entry.length, 2))
+    used += least
   }
-  if (lines.length === 0 && entries[0]) return fit(columns(entries[0], spec, BODY_WIDTH), max)
+  if (shown.length === 0 && entries[0]) return fit(columns(entries[0], spec, BODY_WIDTH), max)
+  shown.forEach((n, i) => {
+    const more = Math.min(entries[i]!.length - n, max - used)
+    shown[i] = n + more
+    used += more
+  })
+  const lines = shown.flatMap((n, i) => [...(i > 0 ? [''] : []), ...entries[i]!.slice(0, n)])
   return columns(lines, spec, BODY_WIDTH).join('\n')
 }
+
+/** Whether [headsign] is [stop] itself: a ride that ends there, of no use to who waits there */
+const endsAt = (headsign: string, stop: string): boolean => plain(headsign).endsWith(plain(stop))
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 /**
  * The stops and stations around: one kind of transport shows each stop with each of its lines of
@@ -216,7 +232,7 @@ export function formatNearby(
       r.stops.filter((stop) => stop.distance_m <= NEARBY_REACH_M).flatMap((stop) => {
         const lines = stop.lines.filter((l) => l.mode === mode)
         return lines.map((line) => {
-          const directions = departuresOf(stop.id, line.id) ?? []
+          const directions = (departuresOf(stop.id, line.id) ?? []).filter((d) => !endsAt(d.headsign, stop.name))
           const header = `${clip(stop.name, 24)} · ${choiceLabel(line.label, t)} · ${distance(stop.distance_m)}`
           return [header, ...directions.map((d): Row => [`   → ${d.headsign}`, ...times(d, 2, t)])]
         })

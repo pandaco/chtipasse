@@ -11,7 +11,7 @@ import tram from '../../../libs/contract/expected/json-tram-temps-reel.txt?raw'
 import veloHorsService from '../../../libs/contract/expected/json-velo-hors-service.txt?raw'
 import veloPlusieurs from '../../../libs/contract/expected/json-velo-plusieurs.txt?raw'
 import veloPrendre from '../../../libs/contract/expected/json-velo-prendre.txt?raw'
-import { parseResponse, type BikeStationsResponse, type NearbyResponse, type StopDeparturesResponse } from './core/responses.ts'
+import { parseResponse, type BikeStationsResponse, type Direction, type NearbyResponse, type StopDeparturesResponse } from './core/responses.ts'
 import { textWidth } from './columns.ts'
 import { BODY_LINES, clip, departureTime, formatAnswer, formatNearby, recapLines, recapPages } from './format.ts'
 import { strings } from './i18n.ts'
@@ -27,6 +27,8 @@ const en = strings.en
 const answer = (expected: string) => parseResponse(expected.replace(/\[exit \d+\]\s*$/, ''))
 
 const dep = (minutes: number, realtime = true) => ({ time: '2026-10-10T13:35:00+02:00', minutes, realtime })
+const bus = (id: string) => ({ id, name: id, label: `Bus ${id}`, mode: 'bus' as const })
+const to = (headsign: string): Direction => ({ headsign, departures: [dep(4), dep(19)] })
 
 describe('departureTime', () => {
   it('shows the time left within the hour, with the realtime mark', () => {
@@ -115,6 +117,21 @@ describe('formatAnswer', () => {
     expect(lines).toContain('')
     expect(lines.at(-1)).toMatch(/^Gare Lille Flandres · Tram/)
     expect(lines.length).toBeLessThanOrEqual(BODY_LINES)
+  })
+
+  it('keeps every line of a stop when they do not all fit whole, and leaves out rides ending there', () => {
+    const all = answer(autour) as NearbyResponse
+    const anatole = { id: '7539', name: 'Anatole France', distance_m: 0, lines: [bus('10'), bus('18')] }
+    const byLine: Record<string, Direction[]> = {
+      '10': [to('Lille Gare Lille Flandres'), to('Lomme Lomme Hegel'), to('Lille Chu - Centre O. Lambret')],
+      '18': [to("Villeneuve D Ascq V. D'Ascq Hotel De Ville"), to('Lomme Anatole France')],
+    }
+    const lines = formatNearby({ ...all, mode: 'bus', stops: [anatole] }, (_, line) => byLine[line], fr).body.split('\n')
+    expect(lines.length).toBeLessThanOrEqual(BODY_LINES)
+    expect(lines[0]).toMatch(/^Anatole France · Bus 10 · 0 m$/)
+    expect(lines.find((l) => l.startsWith('Anatole France · Bus 18'))).toBeDefined()
+    expect(lines.some((l) => l.includes('Villeneuve'))).toBe(true)
+    expect(lines.some((l) => l.includes('Lomme Anatole France'))).toBe(false)
   })
 
   it('shows the V-Lille stations within a kilometre only, one a line with bikes and docks', () => {
