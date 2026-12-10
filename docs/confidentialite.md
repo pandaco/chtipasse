@@ -3,6 +3,9 @@
 *Dernière mise à jour : 14 octobre 2026. Elle s'applique à l'appli Android Chtipasse
 (`fr.chtipasse`), à la commande `chti` et au serveur MCP Chtipasse.*
 
+*L'appli pour les lunettes Even Realities a sa propre politique :
+[apps/even/CONFIDENTIALITE.md](../apps/even/CONFIDENTIALITE.md).*
+
 **En bref : Chtipasse ne collecte rien.** Il n'y a ni compte, ni publicité, ni outil de mesure
 d'audience, ni rapport de plantage envoyé, ni serveur Chtipasse. Tout se calcule sur ton appareil.
 
