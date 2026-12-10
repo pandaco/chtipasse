@@ -1,6 +1,8 @@
 // Draws the Radar: light strokes on black (black is off on the glasses), cut in two images, the
 // tallest an image container may be. The pictograms of the list beside it are drawn in the same
-// images, in a column on their right: two images in all, the fewest the glasses have to hold
+// images, in a column on their left: two images in all, the fewest the glasses have to hold.
+// Sending the images to the glasses is what takes time, so they are kept light: three levels
+// only, which the glasses' compression packs well.
 import type { Pictogram } from '../favorites.ts'
 import type { Position } from './nearby.ts'
 import { drawings, PICTOGRAM_SIZE } from './pictograms.ts'
@@ -10,13 +12,18 @@ import { offset, pixel, RADAR_MAX, RADAR_RINGS, radarReach, shortCounts, type Ra
 export const RADAR_SIZE = 288
 export const RADAR_HALF = RADAR_SIZE / 2
 
-/** The list beside the images, under its title line: a place per line of the glasses font */
-export const LIST_LEFT = RADAR_SIZE + 2
+/** The images on the right of the screen, the list on the left, under its title line */
+export const IMAGES_LEFT = 576 - RADAR_SIZE
 export const LIST_HEAD = 30
 const LIST_LINE = 27
 
-/** The drawing's side, left of the column of the list's pictograms */
-const DRAWING = 264
+/** The top of a list of [count] lines, its middle level with the Radar's centre */
+export const listTop = (count: number): number =>
+  Math.max(LIST_HEAD, Math.round(RADAR_HALF - (count * LIST_LINE) / 2))
+
+/** The column of the list's pictograms, then the drawing */
+const COLUMN = 24
+const DRAWING = RADAR_SIZE - COLUMN
 /** Room kept at the edge for a pictogram drawn on the outer ring */
 const MARGIN = 14
 const ICON = 22
@@ -37,10 +44,10 @@ export async function radarPngs(center: Position, places: RadarPlace[]): Promise
   const g = canvas.getContext('2d')!
   g.fillStyle = '#000'
   g.fillRect(0, 0, RADAR_SIZE, RADAR_SIZE)
-  const mid: Point = { x: DRAWING / 2, y: RADAR_SIZE / 2 }
+  const mid: Point = { x: COLUMN + DRAWING / 2, y: RADAR_SIZE / 2 }
   const radius = DRAWING / 2 - MARGIN
   const reach = radarReach(places)
-  const inside = (b: Box) => b.x >= 0 && b.x + b.w <= DRAWING && b.y >= 0 && b.y + b.h <= RADAR_SIZE
+  const inside = (b: Box) => b.x >= COLUMN && b.x + b.w <= RADAR_SIZE && b.y >= 0 && b.y + b.h <= RADAR_SIZE
 
   // Rings, dim, with their distance
   g.strokeStyle = GREY
@@ -68,7 +75,7 @@ export async function radarPngs(center: Position, places: RadarPlace[]): Promise
   for (const p of places.filter((near) => near.distance <= reach)) {
     const o = pixel(offset(center, p), DRAWING, MARGIN, reach)
     // Where it is, or pushed a little further out along its way when that spot is taken
-    const at = clearOfCentre({ x: o.x, y: o.y + mid.y - DRAWING / 2 }, mid)
+    const at = clearOfCentre({ x: o.x + COLUMN, y: o.y + mid.y - DRAWING / 2 }, mid)
     const spot = [0, 12, 24]
       .map((push) => outward(at, mid, push))
       .map(({ x, y }) => ({ x, y, icon: { x: x - ICON / 2 + 2, y: y - ICON / 2 + 2, w: ICON - 4, h: ICON - 4 } }))
@@ -120,8 +127,28 @@ export async function radarPngs(center: Position, places: RadarPlace[]): Promise
   }
 
   // The list's pictograms, level with its lines
-  places.slice(0, RADAR_MAX).forEach((p, i) => drawPictogram(g, p.kind, DRAWING + 2, LIST_HEAD + i * LIST_LINE + 4, ICON - 2))
+  const listed = places.slice(0, RADAR_MAX)
+  const top = listTop(listed.length)
+  listed.forEach((p, i) => drawPictogram(g, p.kind, 1, top + i * LIST_LINE + 4, ICON - 2))
+  levels(g)
   return [await half(canvas, 0), await half(canvas, RADAR_HALF)]
+}
+
+/**
+ * Every pixel off, grey or full: the soft edges of the strokes, many levels of grey, would make
+ * the images heavier to send for no visible gain on the glasses
+ */
+function levels(g: CanvasRenderingContext2D): void {
+  const pixels = g.getImageData(0, 0, g.canvas.width, g.canvas.height)
+  const d = pixels.data
+  for (let i = 0; i < d.length; i += 4) {
+    const v = d[i + 1]!
+    const level = v < 48 ? 0 : v < 160 ? 0x55 : 0xff
+    d[i] = level
+    d[i + 1] = level
+    d[i + 2] = level
+  }
+  g.putImageData(pixels, 0, 0)
 }
 
 /** Where a ring's distance may go, in degrees clockwise from east: the first free one wins */

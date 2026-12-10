@@ -47,17 +47,36 @@ import {
   searchPage,
   type Page,
   type PageImage,
+  RADAR,
   radarPage,
 } from './pages.ts'
 import { pictogramPng, preparePictograms } from './pictograms.ts'
 import { radarPngs } from './radar-draw.ts'
-import { pickPlaces, radarList } from './radar.ts'
+import { modesByDistance, pickPlaces, RADAR_MAX, radarList, type RadarPlace } from './radar.ts'
 import { endsQuestion, searchEntries, stepTitle, type SearchEntry } from './search.ts'
 
 export const REFRESH_MS = 30_000
 const LOCATION_TIMEOUT_MS = 10_000
 /** Stops of each mode and V'Lille stations asked for the Radar, before keeping the nearest */
 const RADAR_PER_MODE = 6
+
+/**
+ * The Radar's places are asked again after this: walking, a couple of hundred metres, and bikes and
+ * docks change slowly. A tap on the Radar asks at once.
+ */
+const RADAR_REFRESH_MS = 120_000
+
+const samePng = (a: number[] | undefined, b: number[] | undefined) =>
+  a !== undefined && b !== undefined && a.length === b.length && a.every((v, i) => v === b[i])
+
+/** Where the phone was and what was around it, for the Radar */
+interface RadarData {
+  position: Position
+  places: RadarPlace[]
+  /** Nearby's pages after the Radar */
+  order: NearbyMode[]
+  at: number
+}
 
 /** A position younger than this serves again: swiping through Nearby's modes does not ask anew */
 const POSITION_MAX_AGE_MS = 60_000
@@ -107,6 +126,12 @@ export class GlassesApp {
   private lastPositionAt = 0
   /** What the Radar shows: drawn again only when it changes */
   private radarShown = ''
+  private radarData: RadarData | null = null
+  /** The Radar's two halves last sent, not to send an unchanged one again */
+  private radarSent: number[][] = []
+  /** How many lines the Radar's list had when shown */
+  private radarCount = 0
+  private radarLoading: Promise<RadarData | null> | null = null
   /** A favorite's searches at a glance, page by page, and their legend: swipes turn the pages without asking again */
   private recap: string[] = []
   private recapNote = ''
@@ -224,6 +249,8 @@ export class GlassesApp {
     if (next === this.nav.selected) return
     const before = homeContents(favorites, this.nav.selected, this.t)
     this.nav.selected = next
+    // Nearby selected: the position and the Radar's places are read meanwhile
+    if (homeItems(favorites)[next]?.kind === 'nearby') void this.loadRadar().catch(() => undefined)
     const after = homeContents(favorites, next, this.t)
     // Another page of favorites is a new page; on the same one only the texts that changed are
     // written again, the pictograms stay
@@ -384,13 +411,18 @@ export class GlassesApp {
     this.nav.view = 'answer'
     this.shownAnswer = null
     this.radarShown = ''
-    const waiting = this.nav.source === 'nearby' && !this.positionFresh() ? this.t.locating : this.t.searching
-    // The waiting page already has the answer's pictogram: the answer then only changes the texts,
-    // and the pictogram, sent once, stays on screen
-    const loading: Answer = { pictogram: this.expectedPictogram(), title: this.answerTitle(), subtitle: '', body: waiting, note: '' }
-    const generation = await this.show(answerPage(loading, null))
-    this.shownAnswer = loading
-    await this.refresh(generation)
+    // The Radar already read, as Nearby was selected: drawn at once, with no waiting page
+    if (this.onRadar() && this.radarFresh()) {
+      await this.refresh(++this.generation)
+    } else {
+      const waiting = this.nav.source === 'nearby' && !this.positionFresh() ? this.t.locating : this.t.searching
+      // The waiting page already has the answer's pictogram: the answer then only changes the
+      // texts, and the pictogram, sent once, stays on screen
+      const loading: Answer = { pictogram: this.expectedPictogram(), title: this.answerTitle(), subtitle: '', body: waiting, note: '' }
+      const generation = await this.show(answerPage(loading, null))
+      this.shownAnswer = loading
+      await this.refresh(generation)
+    }
     this.refreshTimer = setInterval(() => void this.refresh(this.generation), REFRESH_MS)
   }
 
@@ -454,7 +486,7 @@ export class GlassesApp {
     let answer: Answer
     try {
       if (this.nav.source === 'favorite') return await this.refreshRecap(generation)
-      if (this.nav.source === 'nearby' && this.nav.position === 0) return await this.refreshRadar(generation)
+      if (this.onRadar()) return await this.refreshRadar(generation)
       const args = await this.currentArgs()
       if (args === null) {
         answer = { pictogram: null, title: this.t.noPosition, subtitle: '', body: this.t.noPositionHelp, note: '' }
@@ -478,29 +510,73 @@ export class GlassesApp {
     await this.render(answer)
   }
 
+  private onRadar(): boolean {
+    return this.nav.source === 'nearby' && this.nav.position === 0
+  }
+
+  private radarFresh(): boolean {
+    return this.radarData !== null && Date.now() - this.radarData.at < RADAR_REFRESH_MS
+  }
+
+  /**
+   * Where the phone is and what is around it: read again once older than RADAR_REFRESH_MS. Asked
+   * as soon as Nearby is selected on the home, so that opening it finds the Radar ready.
+   */
+  private loadRadar(): Promise<RadarData | null> {
+    if (this.radarFresh()) return Promise.resolve(this.radarData)
+    this.radarLoading ??= (async () => {
+      const position = await this.locate()
+      if (!position) return null
+      await this.timetable
+      const around = await this.core.radar(position.latitude, position.longitude, RADAR_PER_MODE)
+      this.radarData = { position, places: pickPlaces(around), order: modesByDistance(around), at: Date.now() }
+      return this.radarData
+    })().finally(() => {
+      this.radarLoading = null
+    })
+    return this.radarLoading
+  }
+
   /** The Radar: the places around drawn where they are, the nearest in words beside them */
   private async refreshRadar(generation: number): Promise<void> {
-    const position = await this.locate()
+    const data = await this.loadRadar()
     if (generation !== this.generation || this.nav.view !== 'answer') return
-    if (!position) {
+    if (!data) {
+      this.radarShown = ''
       return this.render({ pictogram: null, title: this.t.noPosition, subtitle: '', body: this.t.noPositionHelp, note: '' })
     }
-    await this.timetable
-    await this.ensureNearbyOrder(position)
-    const places = pickPlaces(await this.core.radar(position.latitude, position.longitude, RADAR_PER_MODE))
-    if (generation !== this.generation || this.nav.view !== 'answer') return
+    const { position, places } = data
+    // The pages after the Radar, from the same places: no other question to the core
+    this.nav.nearbyOrder ??= data.order
     if (places.length === 0) {
+      this.radarShown = ''
       return this.render({ pictogram: null, title: this.t.nearby, subtitle: '', body: this.t.nothingNear, note: '' })
     }
     // The same pager as the other pages
     const note = answerContents({ pictogram: null, title: '', subtitle: '', body: '', note: '' }, { index: this.nav.position, count: this.positionCount() }).note
     const shown = JSON.stringify([position, places, note])
     if (shown === this.radarShown) return
+    // A list of another length sits elsewhere, to stay level with the centre: drawn anew
+    const onScreen = this.radarShown !== '' && Math.min(places.length, RADAR_MAX) === this.radarCount
     this.radarShown = shown
+    this.radarCount = Math.min(places.length, RADAR_MAX)
     const pngs = radarPngs(position, places)
-    await this.show(radarPage([pngs.then((p) => p[0]), pngs.then((p) => p[1])], this.t.nearby, radarList(places), note))
-    // The next answer page is built anew: the Radar shares none of its containers
-    this.shownAnswer = null
+    const page = radarPage([pngs.then((p) => p[0]), pngs.then((p) => p[1])], this.t.nearby, radarList(places), note)
+    if (!onScreen) {
+      await this.show(page)
+      // The next answer page is built anew: the Radar shares none of its containers
+      this.shownAnswer = null
+    } else {
+      // Already there: the texts are written again, and only the half of the drawing that changed
+      // is sent, the slow part
+      await this.upgrade(RADAR.list.id, RADAR.list.name, radarList(places))
+      await this.upgrade(RADAR.note.id, RADAR.note.name, note)
+      const drawn = await pngs
+      for (const [i, image] of page.images.entries()) {
+        if (!samePng(drawn[i], this.radarSent[i])) this.sendImage(image, this.generation)
+      }
+    }
+    this.radarSent = await pngs
   }
 
   /** Every search of the favorite, one after the other, gathered in pages */
@@ -626,9 +702,10 @@ export class GlassesApp {
       case 'answer':
         if (step) return this.movePosition(step)
         if (sys === OsEventTypeList.CLICK_EVENT) {
-          // A tap on the Radar asks where the phone is now
-          if (this.nav.source === 'nearby' && this.nav.position === 0) {
+          // A tap on the Radar asks where the phone is now, and what is around
+          if (this.onRadar()) {
             this.lastPositionAt = 0
+            this.radarData = null
             this.radarShown = ''
           }
           return this.refresh(this.generation)

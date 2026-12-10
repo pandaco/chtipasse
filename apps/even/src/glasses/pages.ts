@@ -5,7 +5,7 @@ import { favoritePictogram, summaryOf, type Favorite, type Pictogram } from '../
 import type { Answer } from '../format.ts'
 import type { Strings } from '../i18n.ts'
 import { PICTOGRAM_SIZE, ROW_ICON, rowPictogramPng } from './pictograms.ts'
-import { LIST_HEAD, LIST_LEFT, RADAR_HALF, RADAR_SIZE } from './radar-draw.ts'
+import { IMAGES_LEFT, LIST_HEAD, listTop, RADAR_HALF, RADAR_SIZE } from './radar-draw.ts'
 import type { SearchEntry } from './search.ts'
 
 export const ROWS_PER_PAGE = 3
@@ -188,24 +188,32 @@ export const RADAR = {
   list: { id: 6, name: 'radar-list' },
 }
 
-/** A half of the images on the left */
+/** A half of the images on the right */
 const half = (id: number, name: string, y: number): Image => ({
   containerID: id,
   containerName: name,
-  xPosition: 0,
+  xPosition: IMAGES_LEFT,
   yPosition: y,
   width: RADAR_SIZE,
   height: RADAR_HALF,
 })
 
-/** The drawing and the list's pictograms on the left, in two halves; the list on the right */
+/** The list, a little off the screen's edge, up to the images */
+const LIST_X = 6
+const LIST_WIDTH = IMAGES_LEFT - LIST_X
+
+/**
+ * The title on top, the list on the left, its middle level with the Radar's centre; the list's
+ * pictograms and the drawing on the right, in two halves
+ */
 export function radarPage(drawing: [Promise<number[]>, Promise<number[]>], title: string, list: string, note: string): Page {
+  const top = listTop(list.split('\n').length)
   return {
     texts: [
       eventLayer(),
-      { ...text(RADAR.title.id, RADAR.title.name, LIST_LEFT, 0, 576 - LIST_LEFT, LIST_HEAD, title), paddingLength: 1 },
-      { ...text(RADAR.list.id, RADAR.list.name, LIST_LEFT, LIST_HEAD, 576 - LIST_LEFT, 258 - LIST_HEAD, list), paddingLength: 1 },
-      { ...text(RADAR.note.id, RADAR.note.name, LIST_LEFT, 258, 576 - LIST_LEFT, 30, note), paddingLength: 1, textColor: DIM },
+      { ...text(RADAR.title.id, RADAR.title.name, LIST_X, 0, LIST_WIDTH, LIST_HEAD, title), paddingLength: 1 },
+      { ...text(RADAR.list.id, RADAR.list.name, LIST_X, top, LIST_WIDTH, 258 - top, list), paddingLength: 1 },
+      { ...text(RADAR.note.id, RADAR.note.name, LIST_X, 258, LIST_WIDTH, 30, note), paddingLength: 1, textColor: DIM },
     ],
     images: [
       { container: half(RADAR.top.id, RADAR.top.name, 0), png: drawing[0] },
