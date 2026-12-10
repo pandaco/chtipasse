@@ -24,7 +24,8 @@ const box = (g: Pen, x: number, y: number, w: number, h: number, r: number) => {
   g.stroke()
 }
 
-const drawings: Record<Pictogram, (g: Pen) => void> = {
+/** Each pictogram drawn in a 40 × 40 box; the Radar draws them smaller, scaled */
+export const drawings: Record<Pictogram, (g: Pen) => void> = {
   bus: (g) => {
     box(g, 6, 4, 28, 27, 5)
     g.fillRect(10, 9, 9, 8)

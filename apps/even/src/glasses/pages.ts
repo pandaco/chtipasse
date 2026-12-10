@@ -6,6 +6,7 @@ import type { Answer } from '../format.ts'
 import type { Strings } from '../i18n.ts'
 import { VERSION } from '../version.ts'
 import { PICTOGRAM_SIZE } from './pictograms.ts'
+import { LIST_HEAD, LIST_LEFT, RADAR_HALF, RADAR_SIZE } from './radar-draw.ts'
 import type { SearchEntry } from './search.ts'
 
 export const ROWS_PER_PAGE = 3
@@ -19,9 +20,12 @@ type Image = Partial<ImageContainerProperty> & { containerID: number; containerN
 /** A list, its items given as names: the app builds the item container */
 type List = Omit<Partial<ListContainerProperty>, 'itemContainer'> & { containerID: number; containerName: string; items: string[] }
 
+/** An image: one of the pictograms, or PNG bytes drawn for the page */
+export type PageImage = { container: Image; pictogram: Pictogram } | { container: Image; png: Promise<number[]> }
+
 export interface Page {
   texts: Text[]
-  images: { container: Image; pictogram: Pictogram }[]
+  images: PageImage[]
   /** A list catches the gestures itself: a page with one has no event layer */
   lists?: List[]
 }
@@ -170,6 +174,42 @@ export function answerPage(answer: Answer, position: { index: number; count: num
     images: answer.pictogram
       ? [{ container: image(ANSWER.icon.id, ANSWER.icon.name, 14, ICON_TOP), pictogram: answer.pictogram }]
       : [],
+  }
+}
+
+// Radar ----------------------------------------------------------------------------------
+
+export const RADAR = {
+  top: { id: 2, name: 'radar-top' },
+  bottom: { id: 3, name: 'radar-bottom' },
+  title: { id: 4, name: 'radar-title' },
+  note: { id: 5, name: 'radar-note' },
+  list: { id: 6, name: 'radar-list' },
+}
+
+/** A half of the images on the left */
+const half = (id: number, name: string, y: number): Image => ({
+  containerID: id,
+  containerName: name,
+  xPosition: 0,
+  yPosition: y,
+  width: RADAR_SIZE,
+  height: RADAR_HALF,
+})
+
+/** The drawing and the list's pictograms on the left, in two halves; the list on the right */
+export function radarPage(drawing: [Promise<number[]>, Promise<number[]>], title: string, list: string, note: string): Page {
+  return {
+    texts: [
+      eventLayer(),
+      { ...text(RADAR.title.id, RADAR.title.name, LIST_LEFT, 0, 576 - LIST_LEFT, LIST_HEAD, title), paddingLength: 1 },
+      { ...text(RADAR.list.id, RADAR.list.name, LIST_LEFT, LIST_HEAD, 576 - LIST_LEFT, 258 - LIST_HEAD, list), paddingLength: 1 },
+      { ...text(RADAR.note.id, RADAR.note.name, LIST_LEFT, 258, 576 - LIST_LEFT, 30, note), paddingLength: 1, textColor: DIM },
+    ],
+    images: [
+      { container: half(RADAR.top.id, RADAR.top.name, 0), png: drawing[0] },
+      { container: half(RADAR.bottom.id, RADAR.bottom.name, RADAR_HALF), png: drawing[1] },
+    ],
   }
 }
 

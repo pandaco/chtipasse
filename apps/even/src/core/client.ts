@@ -1,4 +1,4 @@
-import type { ChtiResult, CoreRequest, CoreResponse, FavoriteCommand, Suggestions } from './protocol.ts'
+import type { ChtiResult, CoreRequest, CoreResponse, FavoriteCommand, Place, Suggestions } from './protocol.ts'
 
 export interface Timed<T> {
   value: T
@@ -46,6 +46,11 @@ export class CoreClient {
   /** The command to keep for a favorite's question, or why it cannot be kept */
   async favoriteCommand(text: string): Promise<FavoriteCommand> {
     return (await this.send({ id: this.nextId++, kind: 'favoriteCommand', text })).result as FavoriteCommand
+  }
+
+  /** The [count] nearest stops of each mode and V'Lille stations, with their coordinates (needs the timetable) */
+  async radar(latitude: number, longitude: number, count: number): Promise<Place[]> {
+    return (await this.send({ id: this.nextId++, kind: 'radar', latitude, longitude, count })).result as Place[]
   }
 
   private send(request: CoreRequest): Promise<CoreResponse & { ok: true }> {

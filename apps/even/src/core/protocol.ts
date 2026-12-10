@@ -6,6 +6,7 @@ export type CoreRequest =
   | { id: number; kind: 'suggest'; input: string }
   | { id: number; kind: 'browse'; input: string }
   | { id: number; kind: 'favoriteCommand'; text: string }
+  | { id: number; kind: 'radar'; latitude: number; longitude: number; count: number }
 
 export interface ChtiResult {
   exit: number
@@ -22,7 +23,19 @@ export interface Suggestions {
 /** The command to keep for a favorite's question, or the code of why it cannot be kept */
 export type FavoriteCommand = { command: string } | { error: 'empty' | 'not_understood' | 'nearby' | 'incomplete' }
 
-export type CoreResult = ChtiResult | Suggestions | FavoriteCommand | null
+/** A stop or V'Lille station with its coordinates, for the Radar */
+export interface Place {
+  id: string
+  name: string
+  kind: 'bus' | 'tram' | 'metro' | 'velo'
+  latitude: number
+  longitude: number
+  distance: number
+  bikes: number | null
+  docks: number | null
+}
+
+export type CoreResult = ChtiResult | Suggestions | FavoriteCommand | Place[] | null
 
 export type CoreResponse =
   | { id: number; ok: true; result: CoreResult; elapsedMs: number }

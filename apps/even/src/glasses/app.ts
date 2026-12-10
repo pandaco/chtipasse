@@ -44,12 +44,18 @@ import {
   messagePage,
   searchPage,
   type Page,
+  radarPage,
 } from './pages.ts'
 import { pictogramPng, preparePictograms } from './pictograms.ts'
+import { radarPngs } from './radar-draw.ts'
+import { pickPlaces, radarList } from './radar.ts'
 import { endsQuestion, searchEntries, stepTitle, type SearchEntry } from './search.ts'
 
 export const REFRESH_MS = 30_000
 const LOCATION_TIMEOUT_MS = 10_000
+/** Stops of each mode and V'Lille stations asked for the Radar, before keeping the nearest */
+const RADAR_PER_MODE = 6
+
 /** A position younger than this serves again: swiping through Nearby's modes does not ask anew */
 const POSITION_MAX_AGE_MS = 60_000
 
@@ -96,6 +102,8 @@ export class GlassesApp {
   /** Last position the phone gave, and when: reused while fresh, or when a new one does not come in time */
   private lastPosition: Position | null = null
   private lastPositionAt = 0
+  /** What the Radar shows: drawn again only when it changes */
+  private radarShown = ''
   /** A favorite's searches at a glance, page by page, and their legend: swipes turn the pages without asking again */
   private recap: string[] = []
   private recapNote = ''
@@ -176,11 +184,12 @@ export class GlassesApp {
       // A page reloaded inside the running app finds the glasses page already there: replace it
       if (created !== StartUpPageCreateResult.success) await this.bridge.rebuildPageContainer(new RebuildPageContainer(layout))
     }
-    for (const { container, pictogram } of page.images) {
+    for (const image of page.images) {
+      const { container } = image
       // One image at a time (SDK rule), and none for a page already left
       this.imageQueue = this.imageQueue.then(async () => {
         if (generation !== this.generation) return
-        const imageData = await pictogramPng(pictogram)
+        const imageData = 'png' in image ? await image.png : await pictogramPng(image.pictogram)
         await this.bridge.updateImageRawData(new ImageRawDataUpdate({ ...container, imageData }))
       })
     }
@@ -324,7 +333,8 @@ export class GlassesApp {
       case 'favorite':
         return Math.max(1, this.recap.length)
       case 'nearby':
-        return Math.max(1, this.nav.nearbyOrder?.length ?? 1)
+        // The Radar first, then a page per kind of transport within reach
+        return this.nav.nearbyOrder?.length ? this.nav.nearbyOrder.length + 1 : 1
       case 'search':
         return 1
     }
@@ -348,7 +358,7 @@ export class GlassesApp {
       const favorite = this.currentFavorite()
       return favorite ? favoritePictogram(favorite) : null
     }
-    if (this.nav.source === 'nearby' && this.nav.nearbyOrder?.length) {
+    if (this.nav.source === 'nearby' && this.nav.nearbyOrder?.length && this.nav.position > 0) {
       const mode = this.nearbyMode()
       return mode === 'velo' ? 'bike' : mode
     }
@@ -364,6 +374,7 @@ export class GlassesApp {
     this.stopRefresh()
     this.nav.view = 'answer'
     this.shownAnswer = null
+    this.radarShown = ''
     const waiting = this.nav.source === 'nearby' && !this.positionFresh() ? this.t.locating : this.t.searching
     // The waiting page already has the answer's pictogram: the answer then only changes the texts,
     // and the pictogram, sent once, stays on screen
@@ -381,7 +392,14 @@ export class GlassesApp {
     if (this.nav.source !== 'nearby') return commandArgs(command)
     const position = await this.locate()
     if (!position) return null
-    // Sorted once, when Nearby opens: the pages do not move under the swipes afterwards
+    await this.ensureNearbyOrder(position)
+    // Nothing within reach: no command, the answer says so
+    if (this.nav.nearbyOrder?.length === 0) return []
+    return nearbyArgs(this.nearbyMode(), position)
+  }
+
+  /** Sorted once, when Nearby opens: the pages do not move under the swipes afterwards */
+  private async ensureNearbyOrder(position: Position): Promise<void> {
     if (this.nav.nearbyOrder === null) {
       // The nearest stop or station of each kind, gathered to sort the kinds
       const nearest: NearbyResponse = { type: 'nearby', mode: 'all', stops: [], bike_stations: [], warnings: [] }
@@ -393,13 +411,11 @@ export class GlassesApp {
       }
       this.nav.nearbyOrder = nearbyOrder(nearest)
     }
-    // Nothing within reach: no command, the answer says so
-    if (this.nav.nearbyOrder.length === 0) return []
-    return nearbyArgs(this.nearbyMode(), position)
   }
 
   private nearbyMode(): NearbyMode {
-    return this.nav.nearbyOrder?.[this.nav.position] ?? 'bus'
+    // Page 0 is the Radar
+    return this.nav.nearbyOrder?.[this.nav.position - 1] ?? 'bus'
   }
 
   private positionFresh(): boolean {
@@ -429,6 +445,7 @@ export class GlassesApp {
     let answer: Answer
     try {
       if (this.nav.source === 'favorite') return await this.refreshRecap(generation)
+      if (this.nav.source === 'nearby' && this.nav.position === 0) return await this.refreshRadar(generation)
       const args = await this.currentArgs()
       if (args === null) {
         answer = { pictogram: null, title: this.t.noPosition, subtitle: '', body: this.t.noPositionHelp, note: '' }
@@ -450,6 +467,31 @@ export class GlassesApp {
     }
     if (generation !== this.generation || this.nav.view !== 'answer') return
     await this.render(answer)
+  }
+
+  /** The Radar: the places around drawn where they are, the nearest in words beside them */
+  private async refreshRadar(generation: number): Promise<void> {
+    const position = await this.locate()
+    if (generation !== this.generation || this.nav.view !== 'answer') return
+    if (!position) {
+      return this.render({ pictogram: null, title: this.t.noPosition, subtitle: '', body: this.t.noPositionHelp, note: '' })
+    }
+    await this.timetable
+    await this.ensureNearbyOrder(position)
+    const places = pickPlaces(await this.core.radar(position.latitude, position.longitude, RADAR_PER_MODE))
+    if (generation !== this.generation || this.nav.view !== 'answer') return
+    if (places.length === 0) {
+      return this.render({ pictogram: null, title: this.t.nearby, subtitle: '', body: this.t.nothingNear, note: '' })
+    }
+    // The same pager as the other pages
+    const note = answerContents({ pictogram: null, title: '', subtitle: '', body: '', note: '' }, { index: this.nav.position, count: this.positionCount() }).note
+    const shown = JSON.stringify([position, places, note])
+    if (shown === this.radarShown) return
+    this.radarShown = shown
+    const pngs = radarPngs(position, places)
+    await this.show(radarPage([pngs.then((p) => p[0]), pngs.then((p) => p[1])], this.t.nearby, radarList(places), note))
+    // The next answer page is built anew: the Radar shares none of its containers
+    this.shownAnswer = null
   }
 
   /** Every search of the favorite, one after the other, gathered in pages */
@@ -574,7 +616,14 @@ export class GlassesApp {
         return
       case 'answer':
         if (step) return this.movePosition(step)
-        if (sys === OsEventTypeList.CLICK_EVENT) return this.refresh(this.generation)
+        if (sys === OsEventTypeList.CLICK_EVENT) {
+          // A tap on the Radar asks where the phone is now
+          if (this.nav.source === 'nearby' && this.nav.position === 0) {
+            this.lastPositionAt = 0
+            this.radarShown = ''
+          }
+          return this.refresh(this.generation)
+        }
         if (doubleTap) return this.leaveAnswer()
         return
       case 'message':

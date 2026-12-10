@@ -1,7 +1,7 @@
 // Runs the Kotlin core off the main thread: its ports are synchronous (ADR 0002), and only a
 // worker allows the synchronous downloads they rely on (ADR 0003)
-import { browseQuery, favoriteCommand, prepareTimetable, runChti, suggestFavorite, type WebSuggestions } from '@chtipasse/core'
-import type { CoreRequest, CoreResponse, CoreResult, FavoriteCommand, Suggestions } from './protocol.ts'
+import { browseQuery, favoriteCommand, prepareTimetable, radarPlaces, runChti, suggestFavorite, type WebSuggestions } from '@chtipasse/core'
+import type { CoreRequest, CoreResponse, CoreResult, FavoriteCommand, Place, Suggestions } from './protocol.ts'
 
 self.addEventListener('message', (event: MessageEvent<CoreRequest>) => {
   const request = event.data
@@ -33,6 +33,19 @@ function handle(request: CoreRequest): CoreResult {
       const result = favoriteCommand(request.text)
       return (result.command == null ? { error: result.error } : { command: result.command }) as FavoriteCommand
     }
+    case 'radar':
+      return radarPlaces(request.latitude, request.longitude, request.count).map(
+        (p): Place => ({
+          id: p.id,
+          name: p.name,
+          kind: p.kind as Place['kind'],
+          latitude: p.latitude,
+          longitude: p.longitude,
+          distance: p.distance,
+          bikes: p.bikes ?? null,
+          docks: p.docks ?? null,
+        }),
+      )
   }
 }
 
