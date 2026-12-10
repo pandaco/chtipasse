@@ -44,6 +44,7 @@ function handle(request: CoreRequest): CoreResult {
           distance: p.distance,
           bikes: p.bikes ?? null,
           docks: p.docks ?? null,
+          modes: [...p.modes] as Place['kind'][],
         }),
       )
   }

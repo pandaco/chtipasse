@@ -19,6 +19,7 @@ import fr.chtipasse.application.GetStopBoard
 import fr.chtipasse.application.InterpretUtterance
 import fr.chtipasse.application.ListFavorites
 import fr.chtipasse.application.NearbyMode
+import fr.chtipasse.application.NearbyStop
 import fr.chtipasse.application.NetworkProfile
 import fr.chtipasse.application.Notices
 import fr.chtipasse.application.SuggestQuery
@@ -156,7 +157,8 @@ fun favoriteCommand(text: String): FavoriteCommand {
 
 /**
  * A stop or V'Lille station placed on the glasses' Radar: [kind] is bus, tram, metro (the heaviest
- * mode serving the stop) or velo; [bikes] and [docks] only for a station, null when unknown
+ * mode serving the stop) or velo, [modes] every one of them; [bikes] and [docks] only for a
+ * station, null when unknown
  */
 @JsExport
 class WebPlace(
@@ -168,6 +170,7 @@ class WebPlace(
     val distance: Int,
     val bikes: Int?,
     val docks: Int?,
+    val modes: Array<String>,
 )
 
 /**
@@ -180,24 +183,32 @@ fun radarPlaces(latitude: Double, longitude: Double, count: Int): Array<WebPlace
     val bikeShare = GbfsFeed { fetchWithin("${profile.bikeShareUrl}/$it", OPTIONAL_FEED_TIMEOUT_MS) }
     val nearby = FindNearby(gtfs.timetable, gtfs, bikeShare, systemClock)
     val position = Position(latitude, longitude)
-    val places = LinkedHashMap<String, WebPlace>()
+    // A stop served by the metro and the tram comes once, with both
+    val stops = LinkedHashMap<String, Pair<NearbyStop, MutableSet<TransportMode>>>()
     for (mode in listOf(NearbyMode.METRO, NearbyMode.TRAM, NearbyMode.BUS)) {
         for (near in nearby.execute(position, count, mode).stops) {
-            val at = near.stop.position ?: continue
-            if (near.stop.id in places) continue
-            val kind = when {
-                near.lines.any { it.mode == TransportMode.METRO } -> "metro"
-                near.lines.any { it.mode == TransportMode.TRAM } -> "tram"
-                else -> "bus"
-            }
-            places[near.stop.id] = WebPlace(near.stop.id, near.stop.name, kind, at.latitude, at.longitude, near.distance, null, null)
+            if (near.stop.position == null) continue
+            stops.getOrPut(near.stop.id) { near to mutableSetOf() }.second += near.lines.map { it.mode }
         }
+    }
+    val places = mutableListOf<WebPlace>()
+    for ((near, modes) in stops.values) {
+        val at = near.stop.position!!
+        val kind = when {
+            TransportMode.METRO in modes -> "metro"
+            TransportMode.TRAM in modes -> "tram"
+            else -> "bus"
+        }
+        val names = modes.map { it.name.lowercase() }.filter { it in setOf("metro", "tram", "bus") }.toTypedArray()
+        places += WebPlace(near.stop.id, near.stop.name, kind, at.latitude, at.longitude, near.distance, null, null, names)
     }
     for (near in nearby.execute(position, count, NearbyMode.BIKE).stations.orEmpty()) {
         val at = near.station.position ?: continue
         val status = near.station.status
-        places["velo:${near.station.id}"] =
-            WebPlace(near.station.id, near.station.name, "velo", at.latitude, at.longitude, near.distance, status?.bikes, status?.docks)
+        places += WebPlace(
+            near.station.id, near.station.name, "velo", at.latitude, at.longitude, near.distance,
+            status?.bikes, status?.docks, arrayOf("velo"),
+        )
     }
-    return places.values.toTypedArray()
+    return places.toTypedArray()
 }

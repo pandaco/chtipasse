@@ -33,6 +33,8 @@ export interface Place {
   distance: number
   bikes: number | null
   docks: number | null
+  /** Every kind of transport there: a stop of the metro and the tram is both */
+  modes: Place['kind'][]
 }
 
 export type CoreResult = ChtiResult | Suggestions | FavoriteCommand | Place[] | null
