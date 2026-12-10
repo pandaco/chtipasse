@@ -14,6 +14,7 @@ import type {
   Warning,
 } from './core/responses.ts'
 import type { Pictogram } from './favorites.ts'
+import { columns, type Column, type Row } from './columns.ts'
 import { choiceLabel, type Strings } from './i18n.ts'
 
 /** What the answer view shows */
@@ -28,6 +29,8 @@ export interface Answer {
 }
 
 export const BODY_LINES = 7
+/** The body's width less its padding, and a little room: a line never wraps */
+const BODY_WIDTH = 556
 const NAME_CHARS = 30
 const TIMES_SHOWN = 3
 const REALTIME = '●'
@@ -44,14 +47,24 @@ export function departureTime(dep: { time: string; minutes: number; realtime: bo
   return `${when} ${dep.realtime ? REALTIME : SCHEDULED}`
 }
 
-function directionLines(directions: Direction[], t: Strings): string[] {
-  return directions.flatMap((d) => [
-    `→ ${clip(d.headsign)}`,
-    d.departures.length === 0
-      ? `   ${t.noDeparture}`
-      : `   ${d.departures.slice(0, TIMES_SHOWN).map((dep) => departureTime(dep, t)).join('    ')}`,
-  ])
+/** Times right-aligned in columns: the units and the ● ○ line up from one row to the next */
+const time: Column = { align: 'right', gap: 20 }
+const left: Column = { align: 'left', gap: 0 }
+
+/**
+ * The next departures' cells, empty ones after the last so that fewer times still take their
+ * columns, or a single cell that says there is none
+ */
+const times = (d: Direction, shown: number, t: Strings) =>
+  d.departures.length === 0
+    ? [t.noDeparture]
+    : Array.from({ length: shown }, (_, i) => (d.departures[i] ? departureTime(d.departures[i], t) : ''))
+
+function directionLines(directions: Direction[], t: Strings): Row[] {
+  return directions.flatMap((d) => [`→ ${clip(d.headsign)}`, ['  ', ...times(d, TIMES_SHOWN, t)]])
 }
+
+const timeColumns = (count: number): Column[] => [left, ...Array.from({ length: count }, () => time)]
 
 /** Keeps the first lines, marking the cut with an ellipsis */
 function fit(lines: string[], max = BODY_LINES): string {
@@ -74,24 +87,21 @@ function departures(r: DeparturesResponse, t: Strings): Answer {
     pictogram: r.line.mode,
     title: choiceLabel(r.line.label, t),
     subtitle: r.stops.length === 1 && first ? first.name : '',
-    body: fit(lines),
+    body: fit(columns(lines, timeColumns(TIMES_SHOWN), BODY_WIDTH)),
     note: timesNote(r.warnings, t),
   }
 }
 
 function stopDepartures(r: StopDeparturesResponse, t: Strings): Answer {
-  const lines = r.lines.flatMap((l) => [
+  const lines: Row[] = r.lines.flatMap((l) => [
     choiceLabel(l.line.label, t),
-    ...l.directions.map((d) => {
-      const times = d.departures.slice(0, 2).map((dep) => departureTime(dep, t))
-      return `  → ${clip(d.headsign, 22)}   ${times.join('   ') || t.noDeparture}`
-    }),
+    ...l.directions.map((d) => [`  → ${d.headsign}`, ...times(d, 2, t)]),
   ])
   return {
     pictogram: r.lines[0]?.line.mode ?? 'bus',
     title: r.stop.name,
     subtitle: r.destination ? `→ ${r.destination.name}` : '',
-    body: fit(lines),
+    body: fit(columns(lines, timeColumns(2), BODY_WIDTH)),
     note: timesNote(r.warnings, t),
   }
 }
@@ -113,6 +123,27 @@ function availability(s: BikeStation, mode: BikeMode, t: Strings): string {
   return `${t.bikes(s.bikes)} · ${t.docks(s.docks)}`
 }
 
+/** "5 bikes" as "5" and "bikes" */
+function split(text: string): string[] {
+  const [, n = '', word = text] = /^(\d+) (.*)$/.exec(text) ?? []
+  return [n, word]
+}
+
+/**
+ * Bikes and docks as cells, the numbers apart from their words so that they right-align ("5",
+ * "bikes", "12", "docks"), or one cell that says why there are none
+ */
+function countCells(s: BikeStation, mode: BikeMode, t: Strings): string[] {
+  if (s.status === 'out_of_service') return [t.outOfService]
+  if (s.bikes === null || s.docks === null) return [t.unknownStatus]
+  if (mode === 'take') return split(t.bikes(s.bikes))
+  if (mode === 'return') return split(t.docks(s.docks))
+  return [...split(t.bikes(s.bikes)), ...split(t.docks(s.docks))]
+}
+
+const number: Column = { align: 'right', gap: 20 }
+const unit: Column = { align: 'left', gap: 5 }
+
 /** Bikes and docks, one per line */
 function counts(s: BikeStation, mode: BikeMode, t: Strings): string {
   return availability(s, mode, t).split(' · ').join('\n')
@@ -130,8 +161,9 @@ function bikeStations(r: BikeStationsResponse, t: Strings): Answer {
       note: only.age_minutes === null ? '' : t.updatedAgo(only.age_minutes),
     }
   }
-  const lines = r.stations.flatMap((s) => [clip(s.name), `   ${availability(s, r.mode, t)}`])
-  return { pictogram, title: "V'Lille", subtitle: r.query, body: fit(lines), note: '' }
+  const rows = r.stations.map((s) => [s.name, ...countCells(s, r.mode, t)])
+  const spec = [left, number, unit, number, unit].slice(0, r.mode === 'all' ? 5 : 3)
+  return { pictogram, title: "V'Lille", subtitle: r.query, body: fit(columns(rows, spec, BODY_WIDTH)), note: '' }
 }
 
 /** What Nearby shows: stops and stations within a short walk, nothing farther */
@@ -141,15 +173,16 @@ function distance(meters: number): string {
   return meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`
 }
 
-/** Whole blocks, a blank line between them, as many as the body holds */
-function blocks(entries: string[][], max = BODY_LINES): string {
-  const lines: string[] = []
+/** Whole blocks, a blank line between them, as many as the body holds, in [spec]'s columns */
+function blocks(entries: Row[][], spec: Column[], max = BODY_LINES): string {
+  const lines: Row[] = []
   for (const entry of entries) {
     const next = lines.length === 0 ? entry : ['', ...entry]
     if (lines.length + next.length > max) break
     lines.push(...next)
   }
-  return lines.length === 0 && entries[0] ? fit(entries[0], max) : lines.join('\n')
+  if (lines.length === 0 && entries[0]) return fit(columns(entries[0], spec, BODY_WIDTH), max)
+  return columns(lines, spec, BODY_WIDTH).join('\n')
 }
 
 /**
@@ -175,11 +208,8 @@ export function formatNearby(
   } else if (r.mode === 'bike') {
     // Where to take a bike, and where to leave it after: every station within walking reach, one a line
     const near = r.bike_stations.filter((s) => (s.distance_m ?? 0) <= NEARBY_REACH_M)
-    body = fit(
-      near.map(
-        (s) => `${clip(s.name, 18)}  ${distance(s.distance_m ?? 0)}   ${availability(s, 'all', t)}`,
-      ),
-    )
+    const rows = near.map((s) => [s.name, distance(s.distance_m ?? 0), ...countCells(s, 'all', t)])
+    body = fit(columns(rows, [left, { align: 'right', gap: 14 }, number, unit, number, unit], BODY_WIDTH))
   } else {
     const mode = r.mode
     body = blocks(
@@ -188,15 +218,10 @@ export function formatNearby(
         return lines.map((line) => {
           const directions = departuresOf(stop.id, line.id) ?? []
           const header = `${clip(stop.name, 24)} · ${choiceLabel(line.label, t)}   ${distance(stop.distance_m)}`
-          return [
-            header,
-            ...directions.map((d) => {
-              const times = d.departures.slice(0, 2).map((dep) => departureTime(dep, t))
-              return `   → ${clip(d.headsign, 18)}   ${times.join('   ') || t.noDeparture}`
-            }),
-          ]
+          return [header, ...directions.map((d): Row => [`   → ${d.headsign}`, ...times(d, 2, t)])]
         })
       }),
+      timeColumns(2),
     )
   }
   return { pictogram, title: t.nearby, subtitle: '', body: body || t.nothingNear, note: '' }
@@ -215,24 +240,23 @@ function error(r: ErrorResponse, t: Strings): Answer {
 
 // Favorite recap -----------------------------------------------------------------------------
 
-const recapTimes = (next: Direction['departures'], t: Strings) =>
-  next.slice(0, 2).map((dep) => departureTime(dep, t)).join('   ') || t.noDeparture
-
-const recapDirection = (label: string, stop: string, d: Direction, t: Strings) =>
-  `${label} ${clip(stop, 12)} → ${clip(d.headsign, 12)}   ${recapTimes(d.departures, t)}`
+const recapDirection = (label: string, stop: string, d: Direction, t: Strings): Row => [
+  `${label} ${clip(stop, 12)} → ${d.headsign}`,
+  ...times(d, 2, t),
+]
 
 /**
  * One line a direction (or a station) for one search of a favorite, to see all of them at a glance:
  * the line, the stop, where it goes and the next two departures
  */
-export function recapLines(response: ChtiResponse, command: string, t: Strings): string[] {
+export function recapLines(response: ChtiResponse, command: string, t: Strings): Row[] {
   switch (response.type) {
     case 'departures':
       return response.stops.flatMap((s) => s.directions.map((d) => recapDirection(choiceLabel(response.line.label, t), s.name, d, t)))
     case 'stop_departures':
       return response.lines.flatMap((l) => l.directions.map((d) => recapDirection(choiceLabel(l.line.label, t), response.stop.name, d, t)))
     case 'bike_stations':
-      return response.stations.map((s) => `V'Lille ${clip(s.name, 18)}   ${availability(s, response.mode, t)}`)
+      return response.stations.map((s) => [`V'Lille ${s.name}`, availability(s, response.mode, t)])
     case 'stops':
       return [`${choiceLabel(response.line.label, t)}   ${t.noDeparture}`]
     case 'nearby':
@@ -244,11 +268,12 @@ export function recapLines(response: ChtiResponse, command: string, t: Strings):
 
 /**
  * The searches' lines in pages of the body's height: a search is never cut between two pages,
- * unless it is longer than a page by itself, then it starts a page and goes on over the next ones
+ * unless it is longer than a page by itself, then it starts a page and goes on over the next ones.
+ * The times of a page line up in columns.
  */
-export function recapPages(groups: string[][], max = BODY_LINES): string[] {
-  const pages: string[][] = []
-  let page: string[] = []
+export function recapPages(groups: Row[][], max = BODY_LINES): string[] {
+  const pages: Row[][] = []
+  let page: Row[] = []
   for (const group of groups) {
     if (page.length > 0 && page.length + Math.min(group.length, max) > max) {
       pages.push(page)
@@ -263,7 +288,7 @@ export function recapPages(groups: string[][], max = BODY_LINES): string[] {
     }
   }
   if (page.length > 0 || pages.length === 0) pages.push(page)
-  return pages.map((p) => p.join('\n'))
+  return pages.map((p) => columns(p, timeColumns(2), BODY_WIDTH).join('\n'))
 }
 
 /** Glasses text for any core answer */

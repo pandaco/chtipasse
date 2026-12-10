@@ -12,8 +12,14 @@ import veloHorsService from '../../../libs/contract/expected/json-velo-hors-serv
 import veloPlusieurs from '../../../libs/contract/expected/json-velo-plusieurs.txt?raw'
 import veloPrendre from '../../../libs/contract/expected/json-velo-prendre.txt?raw'
 import { parseResponse, type BikeStationsResponse, type NearbyResponse, type StopDeparturesResponse } from './core/responses.ts'
+import { textWidth } from './columns.ts'
 import { BODY_LINES, clip, departureTime, formatAnswer, formatNearby, recapLines, recapPages } from './format.ts'
 import { strings } from './i18n.ts'
+
+/** Where [token] starts on each line, in pixels of the glasses font */
+const startsOf = (lines: string[], token: RegExp) => lines.map((l) => textWidth(l.slice(0, l.search(token))))
+/** Within a space (5 px) of each other: as close as the font's spaces allow */
+const aligned = (xs: number[]) => Math.max(...xs) - Math.min(...xs) <= 5
 
 const fr = strings.fr
 const en = strings.en
@@ -44,7 +50,7 @@ describe('formatAnswer', () => {
   it('lays out a line at one stop, one direction per two lines', () => {
     const a = formatAnswer(answer(tram), fr)
     expect(a).toMatchObject({ pictogram: 'tram', title: 'Tram', subtitle: 'Croise Laroche' })
-    expect(a.body.split('\n')).toEqual(['→ Roubaix Eurotéléport', '   1 min ●    13 min ●'])
+    expect(a.body.split('\n')).toEqual(['→ Roubaix Eurotéléport', '      1 min ●    13 min ●'])
     expect(a.note).toBe('● temps réel   ○ prévu')
   })
 
@@ -83,7 +89,11 @@ describe('formatAnswer', () => {
   it('lists several stations under the search', () => {
     const a = formatAnswer(answer(veloPlusieurs), en)
     expect(a.title).toBe("V'Lille")
-    expect(a.body).toMatch(/\d+ bikes? · \d+ docks?/)
+    const lines = a.body.split('\n')
+    for (const line of lines) expect(line).toMatch(/\d+ +bikes? +\d+ +docks?$/)
+    // The words line up, so the numbers before them do
+    expect(aligned(startsOf(lines, /bikes?/))).toBe(true)
+    expect(aligned(startsOf(lines, /docks?/))).toBe(true)
   })
 
   it('lists nearby stops with their distance and lines', () => {
@@ -112,7 +122,7 @@ describe('formatAnswer', () => {
     const [near] = all.bike_stations
     const far = { ...near!, name: 'Loin', distance_m: 1500 }
     const lines = formatNearby({ ...all, mode: 'bike', stops: [], bike_stations: [near!, far] }, () => undefined, fr).body.split('\n')
-    expect(lines).toEqual([expect.stringMatching(/^Rihour {2}\d+ m {3}\d+ vélos? · \d+ places?$/)])
+    expect(lines).toEqual([expect.stringMatching(/^Rihour +\d+ m +\d+ +vélos? +\d+ +places?$/)])
     const alone = formatNearby({ ...all, mode: 'bike', stops: [], bike_stations: [far] }, () => undefined, fr).body
     expect(alone).toBe('Rien à moins d’1 km')
   })
@@ -141,22 +151,25 @@ describe('favorite recap', () => {
   it('gives one line a direction: line, stop, where it goes, the next two departures', () => {
     const lines = recapLines(answer(tram), 'tram croise laroche', fr)
     expect(lines.length).toBeGreaterThan(0)
-    for (const line of lines) expect(line).toMatch(/^Tram .+ → .+ {3}.+ [●○]/)
+    for (const line of lines) expect(line).toEqual(['Tram Croise Laro… → Roubaix Eurotéléport', expect.stringMatching(/ [●○]$/), expect.stringMatching(/ [●○]$/)])
   })
 
   it('gives one line a V-Lille station, and a short line for an error', () => {
-    expect(recapLines(answer(veloPrendre), 'velo rihour --prendre', fr)).toEqual([
-      expect.stringMatching(/^V'Lille Rihour {3}\d+ vélos?$/),
-    ])
+    expect(recapLines(answer(veloPrendre), 'velo rihour --prendre', fr)).toEqual([["V'Lille Rihour", expect.stringMatching(/^\d+ vélos?$/)]])
     expect(recapLines(answer(erreurArret), 'bus 10 zzz', en)).toEqual(['bus 10 zzz   Unknown stop'])
   })
 
   it('gives the bikes to take one, the docks to leave one, both bikes first otherwise', () => {
     const take = answer(veloPrendre) as BikeStationsResponse
-    const line = (mode: BikeStationsResponse['mode']) => recapLines({ ...take, mode }, 'velo rihour', fr)[0]
-    expect(line('take')).toMatch(/^V'Lille Rihour {3}\d+ vélos?$/)
-    expect(line('return')).toMatch(/^V'Lille Rihour {3}\d+ places?$/)
-    expect(line('all')).toMatch(/^V'Lille Rihour {3}\d+ vélos? · \d+ places?$/)
+    const line = (mode: BikeStationsResponse['mode']) => recapLines({ ...take, mode }, 'velo rihour', fr)[0]?.[1]
+    expect(line('take')).toMatch(/^\d+ vélos?$/)
+    expect(line('return')).toMatch(/^\d+ places?$/)
+    expect(line('all')).toMatch(/^\d+ vélos? · \d+ places?$/)
+  })
+
+  it('lines the times of a page up', () => {
+    const lines = recapPages([recapLines(answer(tram), 'tram croise laroche', fr), recapLines(answer(arret), 'arret x', fr)])[0]!.split('\n')
+    expect(aligned(startsOf(lines, /[●○]/))).toBe(true)
   })
 
   it('fills pages of the body height without cutting a search in two', () => {

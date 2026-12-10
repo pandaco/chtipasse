@@ -20,6 +20,7 @@ import type { CoreClient } from '../core/client.ts'
 import type { Suggestions } from '../core/protocol.ts'
 import { parseResponse, type ChtiResponse, type Direction, type NearbyResponse, type Warning } from '../core/responses.ts'
 import { commandArgs, favoritePictogram, type Favorite } from '../favorites.ts'
+import type { Row } from '../columns.ts'
 import { formatAnswer, formatNearby, recapLines, recapPages, timesNote, type Answer } from '../format.ts'
 import type { Strings } from '../i18n.ts'
 import {
@@ -507,7 +508,7 @@ export class GlassesApp {
     const favorite = this.currentFavorite()
     if (!favorite) return
     await this.timetable
-    const groups: string[][] = []
+    const groups: Row[][] = []
     const warnings: Warning[] = []
     let timed = false
     for (const command of favorite.commands) {
