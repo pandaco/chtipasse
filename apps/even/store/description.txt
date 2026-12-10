@@ -1,0 +1,15 @@
+Chtipasse puts the public transport of the Lille metropolitan area, in northern France, on your glasses: Lille and the towns around it (Roubaix, Tourcoing, Villeneuve-d'Ascq...), with the metros, trams and buses of the Ilévia network and V'Lille self-service bikes.
+
+Glance up and see when your metro leaves, without taking out your phone:
+
+- Favorites: save the trips you make every day ("tram from Croisé Laroche to Roubaix", "a V'Lille bike at Lille Europe station") and see all of them at a glance.
+- Radar: the stops and V'Lille stations around you, drawn where they are, north up, with bikes and docks: the six nearest within 500 m.
+- Nearby: the stops and V'Lille stations within 1 km of you, one kind of transport per page, the nearest first, with the next departures of every line.
+- Search: browse lines, stops and directions with a swipe and a tap, no typing on the glasses.
+- Bikes: how many V'Lille bikes are left where you start, how many free docks where you arrive.
+- Live departures whenever the network publishes them, timetable times otherwise, always marked so you know which is which.
+- Set it all up on the phone page, in English or French, light or dark.
+
+Living around Lille or just visiting, Chtipasse keeps the next departure in sight.
+
+Data comes from Ilévia's official open data (timetables, live departures every 30 seconds, V'Lille availability). No account, no API key, no ads, no tracking. Your position is only used for Nearby, when you open it, and never leaves your phone.
