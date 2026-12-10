@@ -70,6 +70,10 @@ export function preparePictograms(): void {
 }
 
 async function render(pictogram: Pictogram): Promise<number[]> {
+  return pngOf(await pictogramCanvas(pictogram))
+}
+
+async function pictogramCanvas(pictogram: Pictogram): Promise<HTMLCanvasElement> {
   const canvas = document.createElement('canvas')
   canvas.width = PICTOGRAM_SIZE
   canvas.height = PICTOGRAM_SIZE
@@ -82,6 +86,10 @@ async function render(pictogram: Pictogram): Promise<number[]> {
   g.lineCap = 'round'
   g.lineJoin = 'round'
   drawings[pictogram](g)
+  return canvas
+}
+
+async function pngOf(canvas: HTMLCanvasElement): Promise<number[]> {
   const blob = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('canvas export failed'))), 'image/png'),
   )
@@ -96,4 +104,37 @@ export function pictogramPng(pictogram: Pictogram): Promise<number[]> {
     cache.set(pictogram, png)
   }
   return png
+}
+
+/**
+ * A favorite's pictogram on the home page, with a bar on its left when the favorite is selected:
+ * moving the selection sends two of these again instead of rebuilding the page, so the others do
+ * not blink
+ */
+export const ROW_ICON = { width: 54, height: 62, left: 14, top: 11 }
+const BAR_WIDTH = 4
+
+const rowCache = new Map<string, Promise<number[]>>()
+
+export function rowPictogramPng(pictogram: Pictogram, selected: boolean): Promise<number[]> {
+  const key = `${pictogram}:${selected}`
+  let png = rowCache.get(key)
+  if (!png) {
+    png = renderRow(pictogram, selected)
+    rowCache.set(key, png)
+  }
+  return png
+}
+
+async function renderRow(pictogram: Pictogram, selected: boolean): Promise<number[]> {
+  const canvas = document.createElement('canvas')
+  canvas.width = ROW_ICON.width
+  canvas.height = ROW_ICON.height
+  const g = canvas.getContext('2d')!
+  g.fillStyle = '#000'
+  g.fillRect(0, 0, ROW_ICON.width, ROW_ICON.height)
+  g.fillStyle = '#fff'
+  if (selected) g.fillRect(0, 0, BAR_WIDTH, ROW_ICON.height)
+  g.drawImage(await pictogramCanvas(pictogram), ROW_ICON.left, ROW_ICON.top)
+  return pngOf(canvas)
 }

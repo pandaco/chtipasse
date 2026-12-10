@@ -5,7 +5,7 @@ import { favoritePictogram, summaryOf, type Favorite, type Pictogram } from '../
 import type { Answer } from '../format.ts'
 import type { Strings } from '../i18n.ts'
 import { VERSION } from '../version.ts'
-import { PICTOGRAM_SIZE } from './pictograms.ts'
+import { PICTOGRAM_SIZE, ROW_ICON, rowPictogramPng } from './pictograms.ts'
 import { LIST_HEAD, LIST_LEFT, RADAR_HALF, RADAR_SIZE } from './radar-draw.ts'
 import type { SearchEntry } from './search.ts'
 
@@ -76,7 +76,6 @@ export const HOME = {
   row: (i: number) => ({ id: 4 + i, name: `row${i}` }),
   icon: (i: number) => ({ id: 7 + i, name: `icon${i}` }),
   footer: { id: 10, name: 'footer' },
-  frame: { id: 11, name: 'frame' },
 }
 
 const ROW_TOP = 40
@@ -87,41 +86,44 @@ const rowY = (i: number) => ROW_TOP + i * ROW_PITCH
 export function homeContents(favorites: Favorite[], selected: number, t: Strings) {
   const page = homePageOf(favorites, selected)
   const first = page * ROWS_PER_PAGE
-  const rows = favorites.slice(first, first + ROWS_PER_PAGE).map((f) => `${f.name}\n${summaryOf(f)}`)
+  const shown = favorites.slice(first, first + ROWS_PER_PAGE)
+  const rows = shown.map((f) => `${f.name}\n${summaryOf(f)}`)
+  // The selected favorite has a bar on its left, drawn with its pictogram
+  const icons = shown.map((f, i) => ({ pictogram: favoritePictogram(f), selected: first + i === selected }))
   const mark = (index: number) => (index === selected ? SELECTED : ITEM)
   const n = favorites.length
   const footer = `${mark(n)} ${t.nearby}          ${mark(n + 1)} ${t.search}`
-  // The selected favorite is framed; Nearby and Search keep their marks in the footer
-  const framed = selected - first < rows.length ? selected - first : null
-  return { page, rows, footer, framed }
+  return { page, rows, icons, footer }
+}
+
+/** A favorite's pictogram, with its selection bar: the image beside row [i] */
+export function homeIcon(i: number, icon: { pictogram: Pictogram; selected: boolean }): PageImage {
+  return {
+    container: {
+      containerID: HOME.icon(i).id,
+      containerName: HOME.icon(i).name,
+      xPosition: 4,
+      yPosition: rowY(i),
+      width: ROW_ICON.width,
+      height: ROW_ICON.height,
+    },
+    png: rowPictogramPng(icon.pictogram, icon.selected),
+  }
 }
 
 export function homePage(favorites: Favorite[], selected: number, t: Strings): Page {
-  const { page, rows, footer, framed } = homeContents(favorites, selected, t)
+  const { page, rows, icons, footer } = homeContents(favorites, selected, t)
   const pages = Math.max(1, Math.ceil(favorites.length / ROWS_PER_PAGE))
   const texts = [
     eventLayer(),
-    // Behind the row it frames: a border can only change with a rebuild
-    ...(framed === null
-      ? []
-      : [{ ...text(HOME.frame.id, HOME.frame.name, 6, rowY(framed), 564, 62, ' '), borderWidth: 2, borderColor: 15, borderRadius: 8 }]),
-    // The version beside the title: a new build shows at a glance
     text(HOME.header.id, HOME.header.name, 8, 0, 470, 36, `${t.favorites}   v${VERSION}`),
     { ...text(HOME.pager.id, HOME.pager.name, 496, 0, 80, 36, pages > 1 ? `${page + 1}/${pages}` : ''), textColor: DIM },
     ...(rows.length > 0
-      ? // The framed favorite at full brightness, the others behind it
-        rows.map((content, i) => ({
-          ...text(HOME.row(i).id, HOME.row(i).name, 66, rowY(i), 500, 62, content),
-          ...(i === framed ? {} : { textColor: DIM }),
-        }))
+      ? rows.map((content, i) => text(HOME.row(i).id, HOME.row(i).name, 66, rowY(i), 500, 62, content))
       : [text(HOME.row(0).id, HOME.row(0).name, 16, 40, 560, 62, t.noFavorites)]),
     text(HOME.footer.id, HOME.footer.name, 8, 240, 568, 44, footer),
   ]
-  const first = page * ROWS_PER_PAGE
-  const images = favorites.slice(first, first + ROWS_PER_PAGE).map((f, i) => ({
-    container: image(HOME.icon(i).id, HOME.icon(i).name, 18, rowY(i) + 11),
-    pictogram: favoritePictogram(f),
-  }))
+  const images = icons.map((icon, i) => homeIcon(i, icon))
   return { texts, images }
 }
 

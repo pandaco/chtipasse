@@ -39,11 +39,13 @@ import {
   sameAnswerLayout,
   HOME,
   homeContents,
+  homeIcon,
   homeItems,
   homePage,
   messagePage,
   searchPage,
   type Page,
+  type PageImage,
   radarPage,
 } from './pages.ts'
 import { pictogramPng, preparePictograms } from './pictograms.ts'
@@ -184,16 +186,18 @@ export class GlassesApp {
       // A page reloaded inside the running app finds the glasses page already there: replace it
       if (created !== StartUpPageCreateResult.success) await this.bridge.rebuildPageContainer(new RebuildPageContainer(layout))
     }
-    for (const image of page.images) {
-      const { container } = image
-      // One image at a time (SDK rule), and none for a page already left
-      this.imageQueue = this.imageQueue.then(async () => {
-        if (generation !== this.generation) return
-        const imageData = 'png' in image ? await image.png : await pictogramPng(image.pictogram)
-        await this.bridge.updateImageRawData(new ImageRawDataUpdate({ ...container, imageData }))
-      })
-    }
+    for (const image of page.images) this.sendImage(image, generation)
     return generation
+  }
+
+  /** One image at a time (SDK rule), and none for a page already left */
+  private sendImage(image: PageImage, generation: number): void {
+    const { container } = image
+    this.imageQueue = this.imageQueue.then(async () => {
+      if (generation !== this.generation) return
+      const imageData = 'png' in image ? await image.png : await pictogramPng(image.pictogram)
+      await this.bridge.updateImageRawData(new ImageRawDataUpdate({ ...container, imageData }))
+    })
   }
 
   private upgrade(id: number, name: string, content: string) {
@@ -220,9 +224,13 @@ export class GlassesApp {
     const before = homeContents(favorites, this.nav.selected, this.t)
     this.nav.selected = next
     const after = homeContents(favorites, next, this.t)
-    // Moving the frame needs a rebuild; between Nearby and Search only the footer marks change
-    if (after.page !== before.page || after.framed !== before.framed) return this.showHome()
-    await this.upgrade(HOME.footer.id, HOME.footer.name, after.footer)
+    // Another page of favorites is a new page; on the same one only the texts that changed are
+    // written again, the pictograms stay
+    if (after.page !== before.page) return this.showHome()
+    for (const [i, icon] of after.icons.entries()) {
+      if (icon.selected !== before.icons[i]?.selected) this.sendImage(homeIcon(i, icon), this.generation)
+    }
+    if (after.footer !== before.footer) await this.upgrade(HOME.footer.id, HOME.footer.name, after.footer)
   }
 
   private async openSelection(): Promise<void> {
