@@ -3,7 +3,7 @@ Chtipasse puts the public transport of the Lille metropolitan area, in northern 
 Glance up and see when your metro leaves, without taking out your phone:
 
 - Favorites: save the trips you make every day ("tram from Croisé Laroche to Roubaix", "a V'Lille bike at Lille Europe station") and see all of them at a glance.
-- Radar: the stops and V'Lille stations around you, drawn where they are, north up, with bikes and docks: the six nearest within 500 m.
+- Radar: the stops and V'Lille stations around you, drawn where they are, north up: the six nearest within 500 m, listed beside it.
 - Nearby: the stops and V'Lille stations within 1 km of you, one kind of transport per page, the nearest first, with the next departures of every line.
 - Search: browse lines, stops and directions with a swipe and a tap, no typing on the glasses.
 - Bikes: how many V'Lille bikes are left where you start, how many free docks where you arrive.

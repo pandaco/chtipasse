@@ -58,13 +58,6 @@ export function pixel(
   return { x: size / 2 + (o.east / reach) * radius, y: size / 2 - (o.north / reach) * radius }
 }
 
-/** Bikes and docks of a station, short enough to sit beside its pictogram */
-const count = (v: number | null) => (v === null ? '?' : String(v))
-
-export function shortCounts(p: RadarPlace): string {
-  return `${count(p.bikes)}|${count(p.docks)}`
-}
-
 /** The list's width left of the drawing, less its padding and a little room */
 const LIST_WIDTH = 272
 

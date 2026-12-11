@@ -50,7 +50,7 @@ const helpFr: Guide = {
     {
       title: 'À proximité',
       paragraphs: [
-        'La première page, le Radar, dessine autour de vous les arrêts et stations V’Lille proches, le nord en haut, jusqu’à 500 m, avec les vélos et places de chaque station (« 5|7 »), et nomme les six plus proches. Glissez ensuite : une page par type de transport à moins d’1 km, le plus proche d’abord, avec les prochains passages de chaque ligne.',
+        'La première page, le Radar, dessine autour de vous les arrêts et stations V’Lille proches, le nord en haut, jusqu’à 500 m, et nomme les six plus proches. Glissez ensuite : une page par type de transport à moins d’1 km, le plus proche d’abord, avec les prochains passages de chaque ligne.',
         'Votre position n’est demandée qu’à ce moment-là, puis toutes les 2 minutes tant que le Radar est affiché ; touchez-le pour la reprendre tout de suite. Autorisez la localisation pour Chtipasse dans l’appli Even.',
       ],
     },
@@ -94,7 +94,7 @@ const helpEn: Guide = {
     {
       title: 'Nearby',
       paragraphs: [
-        'The first page, the Radar, draws the stops and V’Lille stations around you, north up, up to 500 m, with the bikes and docks of each station (“5|7”), and names the six nearest. Then swipe: one page per kind of transport within 1 km, the nearest first, with the next departures of every line.',
+        'The first page, the Radar, draws the stops and V’Lille stations around you, north up, up to 500 m, and names the six nearest. Then swipe: one page per kind of transport within 1 km, the nearest first, with the next departures of every line.',
         'Your position is only asked for then, and every 2 minutes while the Radar is shown; tap it to take it again now. Allow location access for Chtipasse in the Even app.',
       ],
     },

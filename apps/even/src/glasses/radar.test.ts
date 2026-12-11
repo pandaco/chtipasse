@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { textWidth } from '../columns.ts'
-import { modesByDistance, offset, pickPlaces, pixel, radarList, radarReach, shortCounts, type RadarPlace } from './radar.ts'
+import { modesByDistance, offset, pickPlaces, pixel, radarList, radarReach, type RadarPlace } from './radar.ts'
 import { listTop, RADAR_HALF } from './radar-draw.ts'
 
 const center = { latitude: 50.6366, longitude: 3.0699 }
@@ -45,12 +45,6 @@ describe('radarList', () => {
     // The lines end together: the distances' right edge
     expect(Math.abs(textWidth(list[0]!) - textWidth(list[1]!))).toBeLessThanOrEqual(5)
     expect(textWidth(list[1]!)).toBeLessThanOrEqual(272)
-  })
-})
-
-describe('shortCounts', () => {
-  it('shows unknown counts as question marks', () => {
-    expect(shortCounts(place('x', 'velo', 1))).toBe('?|?')
   })
 })
 

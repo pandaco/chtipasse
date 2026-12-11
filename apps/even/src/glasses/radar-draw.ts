@@ -6,7 +6,7 @@
 import type { Pictogram } from '../favorites.ts'
 import type { Position } from './nearby.ts'
 import { drawings, PICTOGRAM_SIZE } from './pictograms.ts'
-import { offset, pixel, RADAR_MAX, RADAR_RINGS, radarReach, shortCounts, type RadarPlace } from './radar.ts'
+import { offset, pixel, RADAR_MAX, RADAR_RINGS, radarReach, type RadarPlace } from './radar.ts'
 
 /** The images: two of 288 × 144 */
 export const RADAR_SIZE = 288
@@ -70,7 +70,6 @@ export async function radarPngs(center: Position, places: RadarPlace[]): Promise
 
   // Nearest first; a place beyond the edge, or that would cover one already drawn, is left to
   // the list
-  g.font = '13px sans-serif'
   const taken: Box[] = [{ x: mid.x - 5, y: mid.y - 5, w: 10, h: 10 }]
   for (const p of places.filter((near) => near.distance <= reach)) {
     const o = pixel(offset(center, p), DRAWING, MARGIN, reach)
@@ -89,21 +88,6 @@ export async function radarPngs(center: Position, places: RadarPlace[]): Promise
     g.arc(x, y, ICON / 2 + 2, 0, Math.PI * 2)
     g.fill()
     drawPictogram(g, p.kind, x - ICON / 2, y - ICON / 2, ICON)
-    if (p.kind === 'velo') {
-      const label = shortCounts(p)
-      const width = g.measureText(label).width
-      // Right of the pictogram, else left of it, else not at all
-      const right = { x: x + ICON / 2 + 2, y: y - 8, w: width + 2, h: 15 }
-      const left = { x: x - ICON / 2 - 4 - width, y: y - 8, w: width + 2, h: 15 }
-      const free = [right, left].find((b) => inside(b) && !taken.some((t) => overlaps(t, b)))
-      if (!free) continue
-      taken.push(free)
-      g.fillStyle = '#000'
-      g.fillRect(free.x, free.y, free.w, free.h)
-      g.fillStyle = '#fff'
-      g.fillText(label, free.x + 1, y + 5)
-      crisp(g, free, 255)
-    }
   }
 
   // The rings' distances last, each where the ring is free: low on the right first, as a map
