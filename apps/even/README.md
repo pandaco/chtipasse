@@ -180,7 +180,7 @@ captures) se met à jour au même endroit ; les textes et images de référence 
 | Fichier | Contenu |
 |---|---|
 | `store/screenshots/` | Les captures de la fiche : l'écran des lunettes tel que le simulateur le renvoie (`/api/screenshot/glasses`), 576×288, sans retouche. La revue refuse les captures recadrées ou retouchées |
-| `store/cover.png` | La cover, 1920×1080, rendue depuis `store/cover.html` avec Chrome sans interface |
+| `store/cover.png` | La cover, 576×288 comme les captures, rendue depuis `store/cover.html` avec Chrome sans interface (`--window-size=576,288 --force-device-scale-factor=1`) |
 | `store/slides/` | Les mêmes écrans mis en scène en 1920×1080, pour les annonces |
 | `store/description.txt`, `store/tagline.txt`, `store/icon.png` | Le texte, l'accroche et l'icône 24×24 |
 
