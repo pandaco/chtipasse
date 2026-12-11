@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+/* The store cover, 1920x1080: rendered with headless Chrome (see apps/even/README.md).
+   The glasses screens are scaled by whole numbers only, without rotation, so they stay sharp. */
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1080px;overflow:hidden;font-family:-apple-system,'Helvetica Neue',Arial,sans-serif;color:#fff;position:relative;
+ background:radial-gradient(ellipse 1000px 700px at 1300px 700px,rgba(60,250,68,.16),transparent 70%),
+ radial-gradient(ellipse 700px 500px at 150px 0,rgba(254,249,145,.07),transparent 70%),#0b0d0b}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(60,250,68,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(60,250,68,.05) 1px,transparent 1px);background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse 1100px 800px at 1300px 700px,#000 30%,transparent 80%)}
+.brand{position:absolute;left:110px;top:92px;font-size:28px;font-weight:700;letter-spacing:.18em;color:#fef991}
+h1{position:absolute;left:104px;top:140px;font-size:104px;line-height:1;font-weight:800;letter-spacing:-.045em}
+h1 em{font-style:normal;color:#3cfa44;text-shadow:0 0 28px rgba(60,250,68,.5)}
+p{position:absolute;left:110px;top:400px;width:560px;font-size:31px;line-height:1.32;color:#b9beb9;letter-spacing:-.01em}
+.chips{position:absolute;left:110px;top:600px;display:flex;gap:14px}
+.chip{font-size:24px;padding:10px 22px;border-radius:999px;border:2px solid rgba(60,250,68,.45);color:#c8ffca;background:rgba(60,250,68,.06)}
+.lens{position:absolute;background:#000;border-radius:36px;padding:24px;box-shadow:0 0 0 2px #1f2a1f,0 40px 120px rgba(0,0,0,.85),0 0 90px rgba(60,250,68,.13)}
+.lens img{display:block;image-rendering:pixelated;filter:drop-shadow(0 0 6px rgba(60,250,68,.55))}
+.main{left:696px;top:396px}
+.main img{width:1152px;height:576px}
+.side{left:56px;top:716px;opacity:.92}
+.side img{width:576px;height:288px}
+</style></head><body><div class="grid"></div>
+<div class="brand">CHTIPASSE</div>
+<h1>Lille transit,<br><em>right in your glasses.</em></h1>
+<p>Next metros, trams and buses, V'Lille bikes, and a Radar of what's around you.</p>
+<div class="chips"><span class="chip">Live departures</span><span class="chip">Radar</span><span class="chip">No account</span></div>
+<div class="lens side"><img src="screenshots/09-nearby-metro.png"></div>
+<div class="lens main"><img src="screenshots/06-radar.png"></div>
+</body></html>

@@ -175,7 +175,17 @@ Le testeur accepte l'invitation reçue par e-mail, puis installe depuis l'appli 
 
 La publication passe par une revue, **uniquement dans le portail Even Hub** : onglet Builds, la
 version marquée `Private`, puis *Submit for review*. La fiche (description, accroche, icône,
-captures) se met à jour au même endroit ; les textes et images de référence sont dans `store/`.
+captures) se met à jour au même endroit ; les textes et images de référence sont dans `store/` :
+
+| Fichier | Contenu |
+|---|---|
+| `store/screenshots/` | Les captures de la fiche : l'écran des lunettes tel que le simulateur le renvoie (`/api/screenshot/glasses`), 576×288, sans retouche. La revue refuse les captures recadrées ou retouchées |
+| `store/cover.png` | La cover, 1920×1080, rendue depuis `store/cover.html` avec Chrome sans interface |
+| `store/slides/` | Les mêmes écrans mis en scène en 1920×1080, pour les annonces |
+| `store/description.txt`, `store/tagline.txt`, `store/icon.png` | Le texte, l'accroche et l'icône 24×24 |
+
+Pour refaire les captures de jour à toute heure, lance le simulateur avec `?lang=en&at=50.6366,3.0699&now=…`
+(voir plus haut).
 
 ### 6. Taguer
 
