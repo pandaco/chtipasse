@@ -35,6 +35,15 @@ allprojects {
         }
     }
 
+    // Guava (CVE-2026-102554), corrigé en 33.7.2 : tiré par l'outil de lint d'AGP (variante -jre,
+    // au build seulement) et par des dépendances AndroidX de l'appli (variante -android, dans l'APK)
+    configurations.configureEach {
+        val variant = if (name.contains("Lint")) "jre" else "android"
+        resolutionStrategy.eachDependency {
+            if (requested.group == "com.google.guava" && requested.name == "guava") useVersion("33.7.2-$variant")
+        }
+    }
+
     tasks.register("resolveAndLockAll") {
         description = "Résout toutes les configurations pour écrire les gradle.lockfile (avec --write-locks)."
         notCompatibleWithConfigurationCache("résout les configurations au moment de l'exécution")
