@@ -23,11 +23,18 @@ export const listTop = (count: number): number =>
 
 /** The column of the list's pictograms, then the drawing */
 const COLUMN = 24
-const DRAWING = RADAR_SIZE - COLUMN
+/** Room between the list's pictograms and the drawing, so that the rings stand apart from it */
+const GAP = 14
+const DRAWING = RADAR_SIZE - COLUMN - GAP
 /** Room kept at the edge for a pictogram drawn on the outer ring */
 const MARGIN = 14
 const ICON = 22
 const GREY = '#555'
+/**
+ * Pixels of ring from one dot to the next: close enough to read as a circle, few enough to keep
+ * the images light to send
+ */
+const RING_DOT_SPACING = 13
 
 const pictogramOf: Record<RadarPlace['kind'], Pictogram> = { bus: 'bus', tram: 'tram', metro: 'metro', velo: 'bike' }
 
@@ -44,23 +51,24 @@ export async function radarPngs(center: Position, places: RadarPlace[]): Promise
   const g = canvas.getContext('2d')!
   g.fillStyle = '#000'
   g.fillRect(0, 0, RADAR_SIZE, RADAR_SIZE)
-  const mid: Point = { x: COLUMN + DRAWING / 2, y: RADAR_SIZE / 2 }
+  const mid: Point = { x: COLUMN + GAP + DRAWING / 2, y: RADAR_SIZE / 2 }
   const radius = DRAWING / 2 - MARGIN
   const reach = radarReach(places)
-  const inside = (b: Box) => b.x >= COLUMN && b.x + b.w <= RADAR_SIZE && b.y >= 0 && b.y + b.h <= RADAR_SIZE
+  const inside = (b: Box) => b.x >= COLUMN + GAP && b.x + b.w <= RADAR_SIZE && b.y >= 0 && b.y + b.h <= RADAR_SIZE
 
-  // Rings, dim, with their distance
-  g.strokeStyle = GREY
-  g.lineWidth = 1
-  // Few dashes: a third of what a dotted line would have
-  g.setLineDash([3, 18])
+  // Rings, dim, with their distance: dots set one by one, the same arc apart all round. A dashed
+  // stroke is smoothed, and where it runs along the pixel grid (top, bottom, left, right) it
+  // fades to half levels that the three levels below then drop, leaving gaps
+  g.fillStyle = GREY
   const rings = RADAR_RINGS.filter((ring) => ring <= reach).map((ring) => ({ ring, r: (ring / reach) * radius }))
   for (const { r } of rings) {
-    g.beginPath()
-    g.arc(mid.x, mid.y, r, 0, Math.PI * 2)
-    g.stroke()
+    // A multiple of four, so that the quarters match
+    const count = Math.max(4, Math.round((2 * Math.PI * r) / RING_DOT_SPACING / 4) * 4)
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2
+      g.fillRect(Math.round(mid.x + r * Math.cos(a)) - 1, Math.round(mid.y + r * Math.sin(a)) - 1, 2, 2)
+    }
   }
-  g.setLineDash([])
 
   // You, at the centre: a dot
   g.fillStyle = '#fff'
@@ -74,7 +82,7 @@ export async function radarPngs(center: Position, places: RadarPlace[]): Promise
   for (const p of places.filter((near) => near.distance <= reach)) {
     const o = pixel(offset(center, p), DRAWING, MARGIN, reach)
     // Where it is, or pushed a little further out along its way when that spot is taken
-    const at = clearOfCentre({ x: o.x + COLUMN, y: o.y + mid.y - DRAWING / 2 }, mid)
+    const at = clearOfCentre({ x: o.x + COLUMN + GAP, y: o.y + mid.y - DRAWING / 2 }, mid)
     const spot = [0, 12, 24]
       .map((push) => outward(at, mid, push))
       .map(({ x, y }) => ({ x, y, icon: { x: x - ICON / 2 + 2, y: y - ICON / 2 + 2, w: ICON - 4, h: ICON - 4 } }))
