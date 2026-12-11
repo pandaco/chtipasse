@@ -22,7 +22,7 @@ function handle(request: CoreRequest): CoreResult {
       prepareTimetable()
       return null
     case 'run': {
-      const run = runChti(request.args)
+      const run = runChti(request.args, request.now)
       return { exit: run.exit, out: run.out, err: run.err }
     }
     case 'suggest':

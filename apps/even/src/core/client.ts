@@ -13,7 +13,8 @@ export class CoreClient {
   private readonly pending = new Map<number, Pending>()
   private nextId = 1
 
-  constructor() {
+  /** [now], in seconds since the epoch, freezes the clock of the answers: development only */
+  constructor(private readonly now?: number) {
     this.worker.addEventListener('message', (event: MessageEvent<CoreResponse>) => {
       const resolve = this.pending.get(event.data.id)
       this.pending.delete(event.data.id)
@@ -29,7 +30,7 @@ export class CoreClient {
 
   /** Runs a chti command, such as ['--json', 'bus', '10', 'marais'] */
   async run(args: string[]): Promise<Timed<ChtiResult>> {
-    const response = await this.send({ id: this.nextId++, kind: 'run', args })
+    const response = await this.send({ id: this.nextId++, kind: 'run', args, now: this.now })
     return { value: response.result as ChtiResult, elapsedMs: response.elapsedMs }
   }
 

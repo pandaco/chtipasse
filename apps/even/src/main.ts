@@ -41,7 +41,8 @@ say(`Chtipasse ${VERSION}`)
 const theme = parseThemeChoice(await bridge.getLocalStorage(THEME_KEY))
 applyTheme(theme)
 // Development only, for the simulator and the store screenshots: ?lang=en forces a language,
-// ?at=50.6366,3.0630 a position (the simulator has no GPS)
+// ?at=50.6366,3.0630 a position (the simulator has no GPS), ?now=2026-12-11T08:30 the time of the
+// answers (the network sleeps at night)
 const devParams = import.meta.env.DEV ? new URLSearchParams(location.search) : new URLSearchParams()
 const devAt = devParams.get('at')?.split(',').map(Number)
 if (devAt?.length === 2 && devAt.every(Number.isFinite)) {
@@ -54,7 +55,8 @@ const t = strings[lang]
 const stored = await bridge.getLocalStorage(FAVORITES_KEY)
 let favorites: Favorite[] = parseFavorites(stored, demoFavorites(lang))
 
-const core = new CoreClient()
+const devNow = Date.parse(devParams.get('now') ?? '')
+const core = new CoreClient(Number.isFinite(devNow) ? devNow / 1000 : undefined)
 const timetable = core.prepare().then(
   (prepared) => say(`timetable ready in ${(prepared.elapsedMs / 1000).toFixed(1)} s`),
   (error: unknown) => {

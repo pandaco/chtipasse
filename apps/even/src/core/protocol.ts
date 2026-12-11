@@ -2,7 +2,7 @@
 
 export type CoreRequest =
   | { id: number; kind: 'prepare' }
-  | { id: number; kind: 'run'; args: string[] }
+  | { id: number; kind: 'run'; args: string[]; now?: number }
   | { id: number; kind: 'suggest'; input: string }
   | { id: number; kind: 'browse'; input: string }
   | { id: number; kind: 'favoriteCommand'; text: string }

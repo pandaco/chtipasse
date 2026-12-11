@@ -48,17 +48,21 @@ simulateur sur cette adresse.
 
 ### Paramètres de développement
 
-En développement seulement, l'adresse accepte deux paramètres, utiles avec le simulateur, qui n'a
-ni GPS ni réglage de langue :
+En développement seulement, l'adresse accepte trois paramètres, utiles avec le simulateur, qui n'a
+ni GPS ni réglage de langue, et pour les captures de la fiche :
 
 | Paramètre | Effet | Exemple |
 |---|---|---|
 | `lang` | Force la langue (`fr` ou `en`) | `?lang=en` |
 | `at` | Force la position, en latitude,longitude | `?at=50.6366,3.0699` (Gare Lille Flandres) |
+| `now` | Fige l'heure des réponses, en heure locale (le réseau dort la nuit) | `?now=2026-12-11T08:30` |
 
 ```sh
 npx evenhub-simulator "http://localhost:5173/?lang=fr&at=50.6366,3.0699"
 ```
+
+Avec `now`, le temps réel du réseau ne correspond plus à l'heure figée : tous les passages sont
+alors théoriques (○). Les disponibilités V'Lille, elles, restent celles du moment.
 
 Ils sont ignorés dans le paquet publié.
 
