@@ -1,15 +1,16 @@
 <!doctype html><html><head><meta charset="utf-8"><style>
-/* The store cover, the size of the screenshots (576x288): rendered with headless Chrome (see
-   apps/even/README.md). The Radar is the glasses' own pixels, cropped, never scaled. */
+/* The catalogue cover, the size of the screenshots (576x288): rendered with headless Chrome (see
+   apps/even/README.md). The Radar is the glasses' own pixels, cropped, never scaled. The
+   background stays transparent, like the screenshots: the catalogue lays them all over its own
+   picture, and an opaque background was refused in review */
 *{box-sizing:border-box;margin:0}
-body{width:576px;height:288px;overflow:hidden;font-family:-apple-system,'Helvetica Neue',Arial,sans-serif;color:#fff;position:relative;
- background:radial-gradient(ellipse 300px 220px at 430px 144px,rgba(60,250,68,.18),transparent 70%),#0b0d0b}
+body{width:576px;height:288px;overflow:hidden;font-family:-apple-system,'Helvetica Neue',Arial,sans-serif;color:#fff;position:relative;background:transparent}
 .radar{position:absolute;left:316px;top:0;width:260px;height:288px;background:url(screenshots/06-radar.png) -316px 0 no-repeat;image-rendering:pixelated;filter:drop-shadow(0 0 3px rgba(60,250,68,.55))}
 .copy{position:absolute;left:24px;top:0;bottom:0;width:270px;display:flex;flex-direction:column;justify-content:center}
 .brand{font-size:11px;font-weight:700;letter-spacing:.2em;color:#fef991}
 h1{font-size:33px;line-height:1.02;font-weight:800;letter-spacing:-.04em;margin-top:10px}
 h1 em{font-style:normal;color:#3cfa44;text-shadow:0 0 12px rgba(60,250,68,.5)}
-p{font-size:13px;line-height:1.35;color:#b9beb9;margin-top:12px}
+p{font-size:13px;line-height:1.35;color:#e6eae6;margin-top:12px}
 </style></head><body>
 <div class="radar"></div>
 <div class="copy"><div class="brand">CHTIPASSE</div>

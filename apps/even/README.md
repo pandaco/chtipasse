@@ -12,7 +12,7 @@ tout se calcule dans l'appli Even du téléphone, sans serveur.
 | `src/core/` | Le Web Worker qui fait tourner le cœur Kotlin, et son protocole |
 | `src/format.ts`, `src/columns.ts` | Les réponses du cœur mises en texte pour les lunettes, en colonnes |
 | `scripts/glyph-widths.mjs` | Génère `src/glyph-widths.ts`, les largeurs de la police des lunettes |
-| `store/` | La fiche Even Hub : description, accroche, icône, captures |
+| `catalogue/` | La fiche Even Hub : description, accroche, icône, captures |
 | `app.json` | Le manifeste Even Hub : identifiant, version, permissions, langues |
 
 ## Prérequis
@@ -175,14 +175,14 @@ Le testeur accepte l'invitation reçue par e-mail, puis installe depuis l'appli 
 
 La publication passe par une revue, **uniquement dans le portail Even Hub** : onglet Builds, la
 version marquée `Private`, puis *Submit for review*. La fiche (description, accroche, icône,
-captures) se met à jour au même endroit ; les textes et images de référence sont dans `store/` :
+captures) se met à jour au même endroit ; les textes et images de référence sont dans `catalogue/` :
 
 | Fichier | Contenu |
 |---|---|
-| `store/screenshots/` | Les captures de la fiche : l'écran des lunettes tel que le simulateur le renvoie (`/api/screenshot/glasses`), 576×288, sans retouche. La revue refuse les captures recadrées ou retouchées |
-| `store/cover.png` | La cover, 576×288 comme les captures, rendue depuis `store/cover.html` avec Chrome sans interface (`--window-size=576,288 --force-device-scale-factor=1`) |
-| `store/slides/` | Les mêmes écrans mis en scène en 1920×1080, pour les annonces |
-| `store/description.txt`, `store/tagline.txt`, `store/icon.png` | Le texte, l'accroche et l'icône 24×24 |
+| `catalogue/screenshots/` | Les captures de la fiche : l'écran des lunettes tel que le simulateur le renvoie (`/api/screenshot/glasses`), 576×288, sans retouche. La revue refuse les captures recadrées ou retouchées |
+| `catalogue/cover.png` | La cover, 576×288 comme les captures, rendue depuis `catalogue/cover.html` avec Chrome sans interface (`--window-size=576,288 --force-device-scale-factor=1 --default-background-color=00000000`), fond transparent comme les captures : le catalogue les pose sur sa propre image, et un fond opaque est refusé |
+| `catalogue/slides/` | Les mêmes écrans mis en scène en 1920×1080, pour les annonces |
+| `catalogue/description.txt`, `catalogue/tagline.txt`, `catalogue/icon.png` | Le texte, l'accroche et l'icône 24×24 |
 
 Pour refaire les captures de jour à toute heure, lance le simulateur avec `?lang=en&at=50.6366,3.0699&now=…`
 (voir plus haut).
