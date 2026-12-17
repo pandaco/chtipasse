@@ -288,3 +288,8 @@ select {
   user-select: all;
   -webkit-user-select: all;
 }
+
+/* The page before its script runs */
+.loading {
+  color: var(--color-text-dim);
+}

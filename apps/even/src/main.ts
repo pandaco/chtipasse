@@ -67,9 +67,6 @@ const timetable = core.prepare().then(
 // The failure is shown by the first answer that needs the timetable
 timetable.catch(() => undefined)
 
-app = new GlassesApp(bridge, core, timetable, () => favorites, t)
-await app.start(restored)
-say(`${favorites.length} favorites`)
 
 // A first answer at a big station reads the timetable of each of its lines, seconds on a phone:
 // the favorites' answers are asked once ahead, so that opening one from the home is quick
@@ -81,7 +78,9 @@ void timetable
   })
   .catch(() => undefined)
 
-// The phone page shares this page with the glasses: a saved change shows on them at once
+// The phone page shares this page with the glasses: a saved change shows on them at once. It is
+// drawn before the glasses start, which wait on them: with the glasses away or slow to answer,
+// the phone must never stay blank
 const phone = new PhonePage(document.getElementById('phone')!, favorites, !stored, core, phoneStrings[lang], async (edited) => {
   favorites = edited
   if (!(await bridge.setLocalStorage(FAVORITES_KEY, serializeFavorites(edited)))) say('favorites not saved')
@@ -96,3 +95,9 @@ const phone = new PhonePage(document.getElementById('phone')!, favorites, !store
   if (!(await bridge.setLocalStorage(THEME_KEY, choice))) say('theme not saved')
 })
 phone.render()
+
+app = new GlassesApp(bridge, core, timetable, () => favorites, t)
+await app.start(restored).then(
+  () => say(`${favorites.length} favorites`),
+  (error: unknown) => say(`glasses not started: ${String(error)}`),
+)
