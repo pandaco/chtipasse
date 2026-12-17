@@ -1,9 +1,10 @@
-/* Phone page, in the Even app's own look (Even Hub design tokens), light and dark */
+/* Phone page, in the Even app's own look (Even Hub design tokens and its public Figma design
+   guidelines: grey page, white cards, 12 px screen margins, centred title bar), light and dark */
 :root {
   --color-text: #232323;
   --color-text-dim: #7b7b7b;
-  --color-bg: #ffffff;
-  --color-surface: #eeeeee;
+  --color-bg: #eeeeee;
+  --color-surface: #ffffff;
   --color-input-bg: rgba(35, 35, 35, 0.08);
   --color-accent: #fef991;
   --color-danger: #c4352b;
@@ -39,7 +40,7 @@
 
 body {
   margin: 0;
-  padding: 20px 20px calc(32px + env(safe-area-inset-bottom));
+  padding: 8px 12px calc(32px + env(safe-area-inset-bottom));
   background: var(--color-bg);
   color: var(--color-text);
   font: 400 16px/1.4 'FK Grotesk Neue', system-ui, sans-serif;
@@ -49,9 +50,10 @@ body {
 
 h1 {
   margin: 8px 0 4px;
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-align: center;
 }
 
 button {
@@ -75,7 +77,7 @@ select {
   padding: 12px 14px;
   border: 0;
   border-radius: 12px;
-  background: var(--color-input-bg);
+  background: var(--color-surface);
   color: var(--color-text);
   /* 16 px at least: smaller text makes the phone zoom in on focus */
   font-family: inherit;
@@ -160,8 +162,8 @@ select {
 .card {
   display: flex;
   align-items: center;
-  margin-bottom: 8px;
-  border-radius: 16px;
+  margin-bottom: 6px;
+  border-radius: 12px;
   background: var(--color-surface);
 }
 
@@ -171,7 +173,7 @@ select {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 16px;
   text-align: left;
 }
 
@@ -219,9 +221,27 @@ select {
 }
 
 .bar {
-  display: flex;
-  justify-content: space-between;
-  margin: -8px -8px 8px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 -8px 12px;
+}
+
+.bar > :first-child {
+  justify-self: start;
+}
+
+.bar > :last-child {
+  justify-self: end;
+}
+
+.bar h1 {
+  max-width: 60vw;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .link {

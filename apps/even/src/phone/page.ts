@@ -92,6 +92,11 @@ export class PhonePage {
     await this.save(favorites)
   }
 
+  /** The Even app's title bar: the title centred, an action on each side when there is one */
+  private titleBar(title: string, left?: HTMLElement, right?: HTMLElement): HTMLElement {
+    return h('header', { className: 'bar' }, left ?? h('span', {}), h('h1', {}, title), right ?? h('span', {}))
+  }
+
   // List ---------------------------------------------------------------------------------
 
   private list(): HTMLElement {
@@ -131,7 +136,7 @@ export class PhonePage {
     return h(
       'section',
       {},
-      h('h1', {}, t.title),
+      this.titleBar(t.title),
       h('p', { className: 'caption' }, t.intro),
       this.demo && h('p', { className: 'note' }, t.demoNote),
       rows.length > 0 ? h('ul', { className: 'cards' }, ...rows) : h('p', { className: 'caption' }, t.empty),
@@ -152,8 +157,7 @@ export class PhonePage {
     return h(
       'section',
       { className: 'guide' },
-      h('header', { className: 'bar' }, h('button', { className: 'link', onclick: () => this.go({ kind: 'list' }) }, `← ${this.t.close}`)),
-      h('h1', {}, guide.title),
+      this.titleBar(guide.title, h('button', { className: 'link', onclick: () => this.go({ kind: 'list' }) }, `← ${this.t.close}`)),
       h('p', { className: 'lead' }, guide.intro),
       ...guide.sections.flatMap((s) => [
         h('h2', {}, s.title),
@@ -239,13 +243,11 @@ export class PhonePage {
     return h(
       'section',
       {},
-      h(
-        'header',
-        { className: 'bar' },
+      this.titleBar(
+        draft.index === null ? t.newFavorite : draft.name || t.newFavorite,
         h('button', { className: 'link', onclick: () => this.go({ kind: 'list' }) }, t.cancel),
         h('button', { className: 'link strong', onclick: () => void this.saveDraft(draft) }, t.save),
       ),
-      h('h1', {}, draft.index === null ? t.newFavorite : draft.name || t.newFavorite),
       h('label', { className: 'label' }, t.name, name),
       h('p', { className: 'label' }, t.questions),
       questions.length > 0 && h('ul', { className: 'cards' }, ...questions),
@@ -313,13 +315,11 @@ export class PhonePage {
     return h(
       'section',
       {},
-      h(
-        'header',
-        { className: 'bar' },
+      this.titleBar(
+        t.question,
         h('button', { className: 'link', onclick: back }, t.back),
         h('button', { className: 'link strong', onclick: () => void this.keep(view) }, t.keep),
       ),
-      h('h1', {}, t.question),
       input,
       view.error && h('p', { className: 'error', role: 'alert' }, view.error),
       step,
