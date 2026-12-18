@@ -180,7 +180,7 @@ captures) se met à jour au même endroit ; les textes et images de référence 
 | Fichier | Contenu |
 |---|---|
 | `catalogue/screenshots/` | Les captures de la fiche : l'écran des lunettes tel que le simulateur le renvoie (`/api/screenshot/glasses`), 576×288, sans retouche. La revue refuse les captures recadrées ou retouchées |
-| `catalogue/cover.png` | La cover, 576×288 comme les captures, rendue depuis `catalogue/cover.html` avec Chrome sans interface (`--window-size=576,288 --force-device-scale-factor=1 --default-background-color=00000000`), fond transparent comme les captures : le catalogue les pose sur sa propre image, et un fond opaque est refusé |
+| `catalogue/cover.png` | Une cover 576×288 rendue depuis `catalogue/cover.html` avec Chrome sans interface (`--window-size=576,288 --force-device-scale-factor=1 --default-background-color=00000000`), pour les annonces seulement : **elle ne va pas sur la fiche**. La revue n'y accepte que des captures brutes du simulateur, vertes sur fond transparent ; une image avec du texte blanc ou gris est refusée (« non-green pixels »). La première capture de la fiche fait office de cover : on y met le Radar |
 | `catalogue/slides/` | Les mêmes écrans mis en scène en 1920×1080, pour les annonces |
 | `catalogue/description.txt`, `catalogue/tagline.txt`, `catalogue/icon.png` | Le texte, l'accroche et l'icône 24×24 |
 
