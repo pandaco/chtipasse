@@ -8,7 +8,9 @@ import type {
   DeparturesResponse,
   Direction,
   ErrorResponse,
+  Line,
   NearbyResponse,
+  NearbyStop,
   StopDeparturesResponse,
   StopsResponse,
   Warning,
@@ -173,74 +175,98 @@ function distance(meters: number): string {
   return meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`
 }
 
-/**
- * Blocks, a blank line between them, in [spec]'s columns: as many as the body holds with their
- * first line under the header, so that no stop or line is left out for want of room; the lines
- * left are then given to the blocks in order
- */
-function blocks(entries: Row[][], spec: Column[], max = BODY_LINES): string {
-  const shown: number[] = []
-  let used = 0
-  for (const entry of entries) {
-    const least = Math.min(entry.length, 2) + (shown.length > 0 ? 1 : 0)
-    if (used + least > max) break
-    shown.push(Math.min(entry.length, 2))
-    used += least
-  }
-  if (shown.length === 0 && entries[0]) return fit(columns(entries[0], spec, BODY_WIDTH), max)
-  shown.forEach((n, i) => {
-    const more = Math.min(entries[i]!.length - n, max - used)
-    shown[i] = n + more
-    used += more
-  })
-  const lines = shown.flatMap((n, i) => [...(i > 0 ? [''] : []), ...entries[i]!.slice(0, n)])
-  return columns(lines, spec, BODY_WIDTH).join('\n')
-}
-
 /** Whether [headsign] is [stop] itself: a ride that ends there, of no use to who waits there */
 const endsAt = (headsign: string, stop: string): boolean => plain(headsign).endsWith(plain(stop))
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
+/** The stops and stations around, every kind at once: one line each */
+function formatNearby(r: NearbyResponse, t: Strings): Answer {
+  const stopLines = r.stops.map(
+    (s) => `${clip(s.name, 22)}  ${distance(s.distance_m)}  ${s.lines.map((l) => l.name).join(' ')}`,
+  )
+  const bikeLines = r.bike_stations.map(
+    (s) => `V'Lille ${clip(s.name, 18)}  ${distance(s.distance_m ?? 0)}  ${availability(s, 'all', t)}`,
+  )
+  const body = fit([...stopLines, ...bikeLines])
+  return { pictogram: null, title: t.nearby, subtitle: '', body: body || t.nothingNear, note: '' }
+}
+
+/** Where a page of Nearby starts: a station or a line at a stop, and its first direction to show */
+export interface NearbyStart {
+  entry: number
+  direction: number
+}
+
+export interface NearbyPage {
+  body: string
+  /** The entries shown, from 1, out of how many: "3-4/12"; empty when they all fit on one page */
+  range: string
+  /** Where the following page starts, null after the last one */
+  next: NearbyStart | null
+}
+
 /**
- * The stops and stations around: one kind of transport shows each stop with each of its lines of
- * that kind and the next departures of every direction ([departuresOf] gives them); every kind at
- * once keeps one line a stop.
+ * One page of the stops or stations of one kind within a kilometre, from [start]: every one of them
+ * is on a page, as many pages as it takes, a bus line at its nearest stop only. A stop comes with each of its lines of that kind and the
+ * next departures of every direction; [departuresOf] is only asked for the lines the page may hold,
+ * reading a timetable being slow. A block is never cut between two pages, unless it is longer than
+ * a page by itself: it then goes on over the next ones, under its header.
  */
-export function formatNearby(
+export async function nearbyPage(
   r: NearbyResponse,
-  departuresOf: (stopId: string, lineId: string) => Direction[] | undefined,
+  start: NearbyStart,
+  departuresOf: (stop: NearbyStop, line: Line) => Promise<Direction[]>,
   t: Strings,
-): Answer {
-  const pictogram = r.mode === 'bike' ? 'bike' : r.mode === 'all' ? null : r.mode
-  let body: string
-  if (r.mode === 'all') {
-    const stopLines = r.stops.map(
-      (s) => `${clip(s.name, 22)}  ${distance(s.distance_m)}  ${s.lines.map((l) => l.name).join(' ')}`,
-    )
-    const bikeLines = r.bike_stations.map(
-      (s) => `V'Lille ${clip(s.name, 18)}  ${distance(s.distance_m ?? 0)}  ${availability(s, 'all', t)}`,
-    )
-    body = fit([...stopLines, ...bikeLines])
-  } else if (r.mode === 'bike') {
-    // Where to take a bike, and where to leave it after: every station within walking reach, one a line
-    const near = r.bike_stations.filter((s) => (s.distance_m ?? 0) <= NEARBY_REACH_M)
-    const rows = near.map((s) => [s.name, distance(s.distance_m ?? 0), ...countCells(s, 'all', t)])
-    body = fit(columns(rows, [left, { align: 'right', gap: 14 }, number, unit, number, unit], BODY_WIDTH))
-  } else {
-    const mode = r.mode
-    body = blocks(
-      r.stops.filter((stop) => stop.distance_m <= NEARBY_REACH_M).flatMap((stop) => {
-        const lines = stop.lines.filter((l) => l.mode === mode)
-        return lines.map((line) => {
-          const directions = (departuresOf(stop.id, line.id) ?? []).filter((d) => !endsAt(d.headsign, stop.name))
-          const header = `${clip(stop.name, 24)} · ${choiceLabel(line.label, t)} · ${distance(stop.distance_m)}`
-          return [header, ...directions.map((d): Row => [`   → ${d.headsign}`, ...times(d, 2, t)])]
-        })
-      }),
-      timeColumns(2),
-    )
+  max = BODY_LINES,
+): Promise<NearbyPage> {
+  const page = (rows: Row[], spec: Column[], shown: number, total: number, next: NearbyStart | null): NearbyPage => {
+    const from = start.entry + 1
+    const to = start.entry + shown
+    const range = next === null && start.entry === 0 && start.direction === 0 ? '' : `${from === to ? from : `${from}-${to}`}/${total}`
+    return { body: columns(rows, spec, BODY_WIDTH).join('\n') || t.nothingNear, range, next }
   }
-  return { pictogram, title: t.nearby, subtitle: '', body: body || t.nothingNear, note: '' }
+
+  if (r.mode === 'bike') {
+    // Where to take a bike, and where to leave it after: one station a line
+    const near = r.bike_stations.filter((s) => (s.distance_m ?? 0) <= NEARBY_REACH_M)
+    const shown = near.slice(start.entry, start.entry + max)
+    const rows = shown.map((s) => [s.name, distance(s.distance_m ?? 0), ...countCells(s, 'all', t)])
+    const end = start.entry + shown.length
+    const next = end < near.length ? { entry: end, direction: 0 } : null
+    return page(rows, [left, { align: 'right', gap: 14 }, number, unit, number, unit], shown.length, near.length, next)
+  }
+
+  const entries = r.stops
+    .filter((stop) => stop.distance_m <= NEARBY_REACH_M)
+    .flatMap((stop) => stop.lines.filter((l) => l.mode === r.mode).map((line) => ({ stop, line })))
+    // A bus line stops every few hundred metres: at its nearest stop only, the stops coming nearest
+    // first, or the other kinds would be dozens of pages away
+    .filter(({ line }, i, all) => r.mode !== 'bus' || all.findIndex((e) => e.line.id === line.id) === i)
+  const rows: Row[] = []
+  let { entry, direction } = start
+  let shown = 0
+  while (entry < entries.length) {
+    // A blank line between two blocks; a header needs a direction under it
+    const room = max - rows.length - (shown > 0 ? 1 : 0)
+    if (room < 2) break
+    const { stop, line } = entries[entry]!
+    const directions = (await departuresOf(stop, line)).filter((d) => !endsAt(d.headsign, stop.name)).slice(direction)
+    if (shown > 0 && directions.length + 1 > room) break
+    if (shown > 0) rows.push('')
+    const fitting = directions.slice(0, room - 1)
+    rows.push(`${clip(stop.name, 24)} · ${choiceLabel(line.label, t)} · ${distance(stop.distance_m)}`)
+    rows.push(...fitting.map((d): Row => [`   → ${d.headsign}`, ...times(d, 2, t)]))
+    // Night lines by day: said, rather than a header with nothing under it
+    if (directions.length === 0) rows.push(`   ${t.noDeparture}`)
+    shown++
+    if (fitting.length < directions.length) {
+      direction += fitting.length
+      break
+    }
+    entry++
+    direction = 0
+  }
+  return page(rows, timeColumns(2), shown, entries.length, entry < entries.length ? { entry, direction } : null)
 }
 
 function error(r: ErrorResponse, t: Strings): Answer {
@@ -319,7 +345,7 @@ export function formatAnswer(response: ChtiResponse, t: Strings): Answer {
     case 'bike_stations':
       return bikeStations(response, t)
     case 'nearby':
-      return formatNearby(response, () => undefined, t)
+      return formatNearby(response, t)
     case 'error':
       return error(response, t)
   }

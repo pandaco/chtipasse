@@ -7,11 +7,8 @@ import { NEARBY_REACH_M } from '../format.ts'
 export const NEARBY_MODES = ['bus', 'tram', 'metro', 'velo'] as const
 export type NearbyMode = (typeof NEARBY_MODES)[number]
 
-/** Stop lines whose departures are asked: more would not fit on the glasses anyway */
-export const NEARBY_ENTRIES = 4
-
-/** V'Lille stations asked around: the glasses keep those within a kilometre */
-export const BIKE_STATIONS = 20
+/** Stops or stations asked around, more than a kilometre holds anywhere: the glasses keep those within it */
+const NEARBY_COUNT = 100
 
 export interface Position {
   latitude: number
@@ -27,9 +24,7 @@ export function nearestArgs(mode: NearbyMode, position: Position): string[] {
 
 /** The core command around [position] for one kind of transport; 5 decimals is about a metre */
 export function nearbyArgs(mode: NearbyMode, position: Position): string[] {
-  // V'Lille: enough stations to cover a kilometre around, where the bike may be left afterwards
-  const count = mode === 'velo' ? ['-n', String(BIKE_STATIONS)] : []
-  return ['--json', 'autour', mode, ...count, ...at(position)]
+  return ['--json', 'autour', mode, '-n', String(NEARBY_COUNT), ...at(position)]
 }
 
 /**

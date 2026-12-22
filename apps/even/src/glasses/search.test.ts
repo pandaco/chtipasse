@@ -70,8 +70,8 @@ const line = (mode: Line['mode'], name: string): Line => ({ id: name, name, mode
 describe('nearbyArgs', () => {
   it('asks the core around the position, one mode at a time', () => {
     const here = { latitude: 50.636612, longitude: 3.063014 }
-    expect(nearbyArgs('bus', here)).toEqual(['--json', 'autour', 'bus', '50.63661', '3.06301'])
-    expect(nearbyArgs('velo', here)).toEqual(['--json', 'autour', 'velo', '-n', '20', '50.63661', '3.06301'])
+    expect(nearbyArgs('bus', here)).toEqual(['--json', 'autour', 'bus', '-n', '100', '50.63661', '3.06301'])
+    expect(nearbyArgs('velo', here)).toEqual(['--json', 'autour', 'velo', '-n', '100', '50.63661', '3.06301'])
   })
 
   it('asks the departures of a line at a stop, so that stops of the same name all answer', () => {

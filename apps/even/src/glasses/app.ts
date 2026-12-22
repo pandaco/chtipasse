@@ -18,13 +18,12 @@ import {
 } from '@evenrealities/even_hub_sdk'
 import type { CoreClient } from '../core/client.ts'
 import type { Suggestions } from '../core/protocol.ts'
-import { parseResponse, type ChtiResponse, type Direction, type NearbyResponse, type Warning } from '../core/responses.ts'
+import { parseResponse, type ChtiResponse, type Direction, type Line, type NearbyResponse, type NearbyStop, type Warning } from '../core/responses.ts'
 import { commandArgs, favoritePictogram, type Favorite } from '../favorites.ts'
 import type { Row } from '../columns.ts'
-import { formatAnswer, formatNearby, recapLines, recapPages, timesNote, type Answer } from '../format.ts'
+import { formatAnswer, nearbyPage, recapLines, recapPages, timesNote, type Answer, type NearbyStart } from '../format.ts'
 import type { Strings } from '../i18n.ts'
 import {
-  NEARBY_ENTRIES,
   NEARBY_MODES,
   nearestArgs,
   lineStopArgs,
@@ -47,6 +46,7 @@ import {
   searchPage,
   type Page,
   type PageImage,
+  type PagePosition,
   RADAR,
   radarPage,
 } from './pages.ts'
@@ -98,6 +98,18 @@ export interface Navigation {
   command: string
   /** Nearby's kinds of transport within reach, the nearest first; null until the position is known */
   nearbyOrder: NearbyMode[] | null
+  /** The page shown of that kind's stops or stations */
+  nearbyPage: number
+}
+
+/** What is known of the pages of one of Nearby's kinds */
+interface NearbyPages {
+  /** Where the first page was asked from: the next ones follow it, whatever the steps taken since */
+  position: Position
+  /** What is around there: asked again for V'Lille only, whose bikes and docks change */
+  around: NearbyResponse
+  /** Where each page starts, as far as they are known: the one after the page shown at most */
+  starts: NearbyStart[]
 }
 
 export class GlassesApp {
@@ -112,6 +124,7 @@ export class GlassesApp {
     queryPage: 0,
     command: '',
     nearbyOrder: null,
+    nearbyPage: 0,
   }
   private started = false
   /** Bumped on every page change, so late answers and images of a left page are dropped */
@@ -132,6 +145,11 @@ export class GlassesApp {
   /** How many lines the Radar's list had when shown */
   private radarCount = 0
   private radarLoading: Promise<RadarData | null> | null = null
+  private nearbyPages: Partial<Record<NearbyMode, NearbyPages>> = {}
+  /** A page of Nearby is being read: whether another follows it is not known yet */
+  private nearbyReading = false
+  /** A swipe down came meanwhile: done once it is known where it leads */
+  private swipeAhead = false
   /** A favorite's searches at a glance, page by page, and their legend: swipes turn the pages without asking again */
   private recap: string[] = []
   private recapNote = ''
@@ -273,6 +291,8 @@ export class GlassesApp {
       this.nav.source = 'nearby'
       this.nav.position = 0
       this.nav.nearbyOrder = null
+      this.nav.nearbyPage = 0
+      this.nearbyPages = {}
       await this.openAnswer()
     } else if (item?.kind === 'search') {
       this.nav.query = ''
@@ -418,25 +438,100 @@ export class GlassesApp {
       const waiting = this.nav.source === 'nearby' && !this.positionFresh() ? this.t.locating : this.t.searching
       // The waiting page already has the answer's pictogram: the answer then only changes the
       // texts, and the pictogram, sent once, stays on screen
-      const loading: Answer = { pictogram: this.expectedPictogram(), title: this.answerTitle(), subtitle: '', body: waiting, note: '' }
+      const loading: Answer = { pictogram: this.expectedPictogram(), title: this.answerTitle(), subtitle: this.nearbyModeName(), body: waiting, note: '' }
+      this.expectNearby()
       const generation = await this.show(answerPage(loading, null))
       this.shownAnswer = loading
       await this.refresh(generation)
     }
+    this.startRefresh()
+  }
+
+  /** Another page of the same kind: only the texts change, the pictogram stays on screen */
+  private async turnNearbyPage(): Promise<void> {
+    this.stopRefresh()
+    this.expectNearby()
+    const generation = ++this.generation
+    if (this.shownAnswer) await this.render({ ...this.shownAnswer, subtitle: this.nearbyModeName(), body: this.t.searching })
+    if (generation !== this.generation) return
+    await this.refresh(generation)
+    this.startRefresh()
+  }
+
+  private expectNearby(): void {
+    this.nearbyReading = this.nav.source === 'nearby' && !this.onRadar()
+    this.swipeAhead = false
+  }
+
+  private startRefresh(): void {
+    // A page opened while this one was being read may have started its own timer
+    this.stopRefresh()
+    if (this.nav.view !== 'answer') return
     this.refreshTimer = setInterval(() => void this.refresh(this.generation), REFRESH_MS)
   }
 
-  /** The core arguments for what is shown: Nearby asks the phone where it is first */
-  private async currentArgs(): Promise<string[] | null> {
-    const command = this.currentCommand()
-    if (command === null) return null
-    if (this.nav.source !== 'nearby') return commandArgs(command)
-    const position = await this.locate()
-    if (!position) return null
+  /** The page shown of one of Nearby's kinds, and where the next one starts */
+  private async refreshNearby(generation: number): Promise<void> {
+    const mode = this.nearbyMode()
+    const known = this.nearbyPages[mode]
+    // Back from the background, the pages read before are gone: from the first one again
+    if (!known?.starts[this.nav.nearbyPage]) this.nav.nearbyPage = 0
+    const index = this.nav.nearbyPage
+    // The first page follows the phone, the next ones follow the first: nothing is skipped or seen
+    // twice when walking
+    const position = index > 0 && known ? known.position : await this.locate()
+    if (generation !== this.generation) return
+    if (!position) {
+      this.nearbyReading = false
+      return this.render({ pictogram: null, title: this.t.noPosition, subtitle: '', body: this.t.noPositionHelp, note: '' })
+    }
+    await this.timetable
     await this.ensureNearbyOrder(position)
-    // Nothing within reach: no command, the answer says so
-    if (this.nav.nearbyOrder?.length === 0) return []
-    return nearbyArgs(this.nearbyMode(), position)
+    if (this.nav.nearbyOrder?.length === 0) {
+      if (generation !== this.generation) return
+      this.nearbyReading = false
+      return this.render({ pictogram: null, title: this.t.nearby, subtitle: '', body: this.t.nothingNear, note: '' })
+    }
+    let around: NearbyResponse
+    if (index > 0 && known && mode !== 'velo') around = known.around
+    else {
+      const response = await this.runCore(nearbyArgs(mode, position))
+      if (response.type !== 'nearby') {
+        if (generation !== this.generation) return
+        this.nearbyReading = false
+        return this.render(formatAnswer(response, this.t))
+      }
+      around = response
+    }
+    const starts = index > 0 && known ? known.starts.slice(0, index + 1) : [{ entry: 0, direction: 0 }]
+    const page = await nearbyPage(around, starts[index]!, (stop, line) => this.lineDepartures(stop, line), this.t)
+    if (generation !== this.generation || this.nav.view !== 'answer') return
+    if (page.next) starts.push(page.next)
+    this.nearbyPages[mode] = { position, around, starts }
+    this.nearbyReading = false
+    await this.render({
+      pictogram: mode === 'velo' ? 'bike' : mode,
+      title: this.t.nearby,
+      subtitle: [this.nearbyModeName(), page.range].filter(Boolean).join(' · '),
+      body: page.body,
+      note: '',
+    })
+    if (this.swipeAhead) {
+      this.swipeAhead = false
+      await this.movePosition(1)
+    }
+  }
+
+  /** The kind of transport shown by Nearby, in words; none on the Radar and elsewhere */
+  private nearbyModeName(): string {
+    if (this.nav.source !== 'nearby' || this.onRadar()) return ''
+    return this.t.nearbyModes[NEARBY_MODES.indexOf(this.nearbyMode())] ?? ''
+  }
+
+  /** Whether another page of the kind shown follows the one on screen */
+  private nearbyGoesOn(): boolean {
+    if (this.nav.source !== 'nearby' || this.onRadar()) return false
+    return this.nearbyPages[this.nearbyMode()]?.starts[this.nav.nearbyPage + 1] !== undefined
   }
 
   /** Sorted once, when Nearby opens: the pages do not move under the swipes afterwards */
@@ -482,31 +577,20 @@ export class GlassesApp {
 
   /** Runs the current search again; the page is rebuilt only when its layout changes */
   private async refresh(generation: number): Promise<void> {
-    if (this.currentCommand() === null) return
+    const command = this.currentCommand()
+    if (command === null) return
     let answer: Answer
     try {
       if (this.nav.source === 'favorite') return await this.refreshRecap(generation)
       if (this.onRadar()) return await this.refreshRadar(generation)
-      const args = await this.currentArgs()
-      if (args === null) {
-        answer = { pictogram: null, title: this.t.noPosition, subtitle: '', body: this.t.noPositionHelp, note: '' }
-      } else if (args.length === 0) {
-        answer = { pictogram: null, title: this.t.nearby, subtitle: '', body: this.t.nothingNear, note: '' }
-      } else {
-        await this.timetable
-        const response = await this.runCore(args)
-        answer =
-          response.type === 'nearby'
-            ? formatNearby(response, await this.nearbyDepartures(response), this.t)
-            : formatAnswer(response, this.t)
-        if (this.nav.source === 'nearby' && answer.title === this.t.nearby) {
-          answer = { ...answer, subtitle: this.t.nearbyModes[NEARBY_MODES.indexOf(this.nearbyMode())] ?? '' }
-        }
-      }
+      if (this.nav.source === 'nearby') return await this.refreshNearby(generation)
+      await this.timetable
+      answer = formatAnswer(await this.runCore(commandArgs(command)), this.t)
     } catch (error) {
       answer = { pictogram: null, title: this.t.loadingFailed, subtitle: '', body: String(error), note: '' }
     }
     if (generation !== this.generation || this.nav.view !== 'answer') return
+    this.nearbyReading = false
     await this.render(answer)
   }
 
@@ -616,7 +700,11 @@ export class GlassesApp {
 
   /** Shows [answer]; the page is rebuilt only when its layout changes */
   private async render(answer: Answer): Promise<void> {
-    const position = { index: this.nav.position, count: this.positionCount() }
+    const position: PagePosition = {
+      index: this.nav.position,
+      count: this.positionCount(),
+      after: this.nearbyGoesOn(),
+    }
     if (this.shownAnswer && sameAnswerLayout(this.shownAnswer, answer)) {
       const c = answerContents(answer, position)
       await this.upgrade(ANSWER.title.id, ANSWER.title.name, c.title)
@@ -633,27 +721,35 @@ export class GlassesApp {
     return parseResponse(run.value.out || run.value.err)
   }
 
-  /**
-   * The next departures of each line at the nearest stops, one after the other, asked line by line;
-   * a line that fails shows none
-   */
-  private async nearbyDepartures(r: NearbyResponse): Promise<(stopId: string, lineId: string) => Direction[] | undefined> {
-    const found = new Map<string, Direction[]>()
-    const entries = r.stops.flatMap((stop) => stop.lines.filter((l) => l.mode === r.mode).map((line) => ({ stop, line })))
-    for (const { stop, line } of entries.slice(0, NEARBY_ENTRIES)) {
-      const response = await this.runCore(lineStopArgs(line, stop.name)).catch(() => null)
-      if (response?.type !== 'departures') continue
-      // Two stops of the same name: the directions of both
-      const directions = response.stops.flatMap((s) => s.directions)
-      found.set(`${stop.id}/${line.id}`, directions.filter((d, i) => directions.findIndex((o) => o.headsign === d.headsign) === i))
-    }
-    return (stopId, lineId) => found.get(`${stopId}/${lineId}`)
+  /** The next departures of [line] at [stop]; none when they cannot be read */
+  private async lineDepartures(stop: NearbyStop, line: Line): Promise<Direction[]> {
+    const response = await this.runCore(lineStopArgs(line, stop.name)).catch(() => null)
+    if (response?.type !== 'departures') return []
+    // Two stops of the same name: the directions of both
+    const directions = response.stops.flatMap((s) => s.directions)
+    return directions.filter((d, i) => directions.findIndex((o) => o.headsign === d.headsign) === i)
   }
 
   private async movePosition(step: number): Promise<void> {
+    if (this.nav.source === 'nearby' && !this.onRadar()) {
+      if (step > 0 && this.nearbyReading) {
+        this.swipeAhead = true
+        return
+      }
+      // Every page of a kind, then the next kind
+      if (step > 0 ? this.nearbyGoesOn() : this.nav.nearbyPage > 0) {
+        this.nav.nearbyPage += step
+        return this.turnNearbyPage()
+      }
+    }
     const next = this.nav.position + step
     if (next < 0 || next >= this.positionCount()) return
     this.nav.position = next
+    if (this.nav.source === 'nearby') {
+      // Back to the previous kind: at its last page, the one left to come here
+      const pages = step < 0 && !this.onRadar() ? this.nearbyPages[this.nearbyMode()] : undefined
+      this.nav.nearbyPage = pages ? pages.starts.length - 1 : 0
+    }
     // A favorite's pages are all there already: only the text changes
     if (this.nav.source === 'favorite' && this.recap.length > 0) return this.render(this.recapAnswer())
     await this.openAnswer()

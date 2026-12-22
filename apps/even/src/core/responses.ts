@@ -69,10 +69,17 @@ export interface BikeStationsResponse {
   stations: BikeStation[]
 }
 
+export interface NearbyStop {
+  id: string
+  name: string
+  distance_m: number
+  lines: Line[]
+}
+
 export interface NearbyResponse {
   type: 'nearby'
   mode: 'all' | 'bus' | 'tram' | 'metro' | 'bike'
-  stops: { id: string; name: string; distance_m: number; lines: Line[] }[]
+  stops: NearbyStop[]
   bike_stations: BikeStation[]
   warnings: Warning[]
 }

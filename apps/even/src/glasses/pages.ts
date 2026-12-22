@@ -135,10 +135,17 @@ export const ANSWER = {
   note: { id: 5, name: 'note' },
 }
 
+/** The page shown among the answer's; [after]: another page follows under the same number */
+export interface PagePosition {
+  index: number
+  count: number
+  after?: boolean
+}
+
 /** Title block next to the pictogram, the body, then the note and the position in the favorite */
-export function answerContents(answer: Answer, position: { index: number; count: number } | null) {
+export function answerContents(answer: Answer, position: PagePosition | null) {
   const where = position && position.count > 1 ? `${position.index + 1}/${position.count}` : ''
-  const arrows = position && position.count > 1 ? `${position.index > 0 ? '▲' : ' '}${position.index < position.count - 1 ? '▼' : ' '}` : ''
+  const arrows = position && position.count > 1 ? `${position.index > 0 ? '▲' : ' '}${position.after || position.index < position.count - 1 ? '▼' : ' '}` : ''
   return {
     title: answer.subtitle ? `${answer.title}\n${answer.subtitle}` : answer.title,
     body: answer.body,
@@ -156,7 +163,7 @@ export function sameAnswerLayout(a: Answer, b: Answer): boolean {
   return a.pictogram === b.pictogram && titleAlone(a) === titleAlone(b)
 }
 
-export function answerPage(answer: Answer, position: { index: number; count: number } | null): Page {
+export function answerPage(answer: Answer, position: PagePosition | null): Page {
   const c = answerContents(answer, position)
   const left = answer.pictogram ? 64 : 8
   return {

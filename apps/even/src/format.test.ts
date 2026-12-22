@@ -11,9 +11,9 @@ import tram from '../../../libs/contract/expected/json-tram-temps-reel.txt?raw'
 import veloHorsService from '../../../libs/contract/expected/json-velo-hors-service.txt?raw'
 import veloPlusieurs from '../../../libs/contract/expected/json-velo-plusieurs.txt?raw'
 import veloPrendre from '../../../libs/contract/expected/json-velo-prendre.txt?raw'
-import { parseResponse, type BikeStationsResponse, type Direction, type NearbyResponse, type StopDeparturesResponse } from './core/responses.ts'
+import { parseResponse, type BikeStationsResponse, type Direction, type NearbyResponse } from './core/responses.ts'
 import { textWidth } from './columns.ts'
-import { BODY_LINES, clip, departureTime, formatAnswer, formatNearby, recapLines, recapPages } from './format.ts'
+import { BODY_LINES, clip, departureTime, formatAnswer, nearbyPage, recapLines, recapPages, type NearbyPage, type NearbyStart } from './format.ts'
 import { strings } from './i18n.ts'
 
 /** Where [token] starts on each line, in pixels of the glasses font */
@@ -29,6 +29,20 @@ const answer = (expected: string) => parseResponse(expected.replace(/\[exit \d+\
 const dep = (minutes: number, realtime = true) => ({ time: '2026-10-10T13:35:00+02:00', minutes, realtime })
 const bus = (id: string) => ({ id, name: id, label: `Bus ${id}`, mode: 'bus' as const })
 const to = (headsign: string): Direction => ({ headsign, departures: [dep(4), dep(19)] })
+
+const first: NearbyStart = { entry: 0, direction: 0 }
+const around = (mode: NearbyResponse['mode'], stops: NearbyResponse['stops']): NearbyResponse => ({ type: 'nearby', mode, stops, bike_stations: [], warnings: [] })
+const none = async () => []
+const bikes = (stations: NearbyResponse['bike_stations']) => ({ ...around('bike', []), bike_stations: stations })
+/** Every page, from the first to the last, none taller than the body */
+async function nearbyPages(r: NearbyResponse, departuresOf: Parameters<typeof nearbyPage>[2]): Promise<NearbyPage[]> {
+  const pages: NearbyPage[] = []
+  for (let start: NearbyStart | null = first; start; start = pages.at(-1)!.next) {
+    pages.push(await nearbyPage(r, start, departuresOf, fr))
+    expect(pages.at(-1)!.body.split('\n').length).toBeLessThanOrEqual(BODY_LINES)
+  }
+  return pages
+}
 
 describe('departureTime', () => {
   it('shows the time left within the hour, with the realtime mark', () => {
@@ -104,44 +118,86 @@ describe('formatAnswer', () => {
     expect(a.body.split('\n')[0]).toMatch(/\d+ m {2}\S/)
   })
 
-  it('shows each nearby stop of a mode with its line and next departures, a blank line between', () => {
+  it('shows each nearby stop of a mode with its line and next departures, a blank line between', async () => {
     const all = answer(autour) as NearbyResponse
     const flandres = all.stops[1]!
     const tramOnly: NearbyResponse = { ...all, mode: 'tram', stops: [flandres, { ...flandres, id: 'other' }] }
-    const victoire = (answer(arret) as StopDeparturesResponse).lines[0]!.directions
-    const a = formatNearby(tramOnly, (stopId, lineId) => (stopId === flandres.id && lineId === '71' ? victoire : undefined), fr)
-    const lines = a.body.split('\n')
-    expect(a.pictogram).toBe('tram')
-    expect(lines[0]).toMatch(/^Gare Lille Flandres · Tram · \d+ m$/)
-    expect(lines[1]).toMatch(/^ {3}→ .+ {3}.+ [●○]/)
-    expect(lines).toContain('')
-    expect(lines.at(-1)).toMatch(/^Gare Lille Flandres · Tram/)
-    expect(lines.length).toBeLessThanOrEqual(BODY_LINES)
+    const page = await nearbyPage(tramOnly, first, async () => [to('Roubaix Eurotéléport')], fr)
+    const lines = page.body.split('\n')
+    expect(lines).toEqual([
+      expect.stringMatching(/^Gare Lille Flandres · Tram · \d+ m$/),
+      expect.stringMatching(/^ {3}→ .+ {3}.+ [●○]/),
+      '',
+      expect.stringMatching(/^Gare Lille Flandres · Tram/),
+      expect.stringMatching(/^ {3}→ .+ {3}.+ [●○]/),
+    ])
+    expect(page).toMatchObject({ range: '', next: null })
   })
 
-  it('keeps every line of a stop when they do not all fit whole, and leaves out rides ending there', () => {
-    const all = answer(autour) as NearbyResponse
+  it('keeps every line and direction, over as many pages as it takes, and leaves out rides ending there', async () => {
     const anatole = { id: '7539', name: 'Anatole France', distance_m: 0, lines: [bus('10'), bus('18')] }
     const byLine: Record<string, Direction[]> = {
       '10': [to('Lille Gare Lille Flandres'), to('Lomme Lomme Hegel'), to('Lille Chu - Centre O. Lambret')],
-      '18': [to("Villeneuve D Ascq V. D'Ascq Hotel De Ville"), to('Lomme Anatole France')],
+      '18': [to("Villeneuve D Ascq V. D'Ascq Hotel De Ville"), to('Lomme Anatole France'), to('Lomme Hegel'), to('Lille Nord')],
     }
-    const lines = formatNearby({ ...all, mode: 'bus', stops: [anatole] }, (_, line) => byLine[line], fr).body.split('\n')
-    expect(lines.length).toBeLessThanOrEqual(BODY_LINES)
-    expect(lines[0]).toMatch(/^Anatole France · Bus 10 · 0 m$/)
-    expect(lines.find((l) => l.startsWith('Anatole France · Bus 18'))).toBeDefined()
-    expect(lines.some((l) => l.includes('Villeneuve'))).toBe(true)
-    expect(lines.some((l) => l.includes('Lomme Anatole France'))).toBe(false)
+    const pages = await nearbyPages(around('bus', [anatole]), async (_, line) => byLine[line.id]!)
+    expect(pages.map((p) => p.range)).toEqual(['1/2', '2/2'])
+    expect(pages[0]!.body.split('\n')).toHaveLength(4)
+    expect(pages[1]!.body).toMatch(/^Anatole France · Bus 18 · 0 m\n/)
+    const text = pages.map((p) => p.body).join('\n')
+    for (const headsign of ['Flandres', 'Lomme Hegel', 'Lambret', 'Villeneuve', 'Lille Nord']) expect(text).toContain(headsign)
+    expect(text).not.toContain('→ Lomme Anatole France')
   })
 
-  it('shows the V-Lille stations within a kilometre only, one a line with bikes and docks', () => {
-    const all = answer(autour) as NearbyResponse
-    const [near] = all.bike_stations
+  it('goes on over the next page, under its header, with a line of more directions than a page holds', async () => {
+    const stop = { id: '1', name: 'Rihour', distance_m: 100, lines: [bus('1'), bus('2')] }
+    const many = Array.from({ length: 8 }, (_, i) => to(`Terminus ${i}`))
+    const pages = await nearbyPages(around('bus', [stop]), async (_, line) => (line.id === '1' ? many : [to('Ailleurs')]))
+    expect(pages.map((p) => p.range)).toEqual(['1/2', '1-2/2'])
+    expect(pages[1]!.body.split('\n')).toEqual([
+      'Rihour · Bus 1 · 100 m',
+      expect.stringContaining('Terminus 6'),
+      expect.stringContaining('Terminus 7'),
+      '',
+      'Rihour · Bus 2 · 100 m',
+      expect.stringContaining('Ailleurs'),
+    ])
+  })
+
+  it('shows a bus line at its nearest stop only, a metro line at every station', async () => {
+    const metro = { ...bus('M1'), mode: 'metro' as const }
+    const stops = [
+      { id: '1', name: 'Rihour', distance_m: 100, lines: [bus('14'), metro] },
+      { id: '2', name: 'Republique', distance_m: 400, lines: [bus('14'), bus('18'), metro] },
+    ]
+    const headers = async (mode: 'bus' | 'metro') =>
+      (await nearbyPages(around(mode, stops), async () => [to('Loin')])).flatMap((p) => p.body.split('\n').filter((l) => l.includes(' m') && !l.includes('→')))
+    expect(await headers('bus')).toEqual(['Rihour · Bus 14 · 100 m', 'Republique · Bus 18 · 400 m'])
+    expect(await headers('metro')).toHaveLength(2)
+  })
+
+  it('says so when a line has no departure', async () => {
+    const stop = { id: '1', name: 'Rihour', distance_m: 100, lines: [bus('N1')] }
+    expect((await nearbyPage(around('bus', [stop]), first, none, fr)).body).toBe(`Rihour · Bus N1 · 100 m\n   ${fr.noDeparture}`)
+  })
+
+  it('reads the departures of the lines of the page only', async () => {
+    const stops = Array.from({ length: 40 }, (_, i) => ({ id: `${i}`, name: `Arret ${i}`, distance_m: 10 * i, lines: [bus(`${i}`)] }))
+    let asked = 0
+    const page = await nearbyPage(around('bus', stops), first, async () => (asked++, [to('Loin')]), fr)
+    expect(page).toMatchObject({ range: '1-2/40', next: { entry: 2, direction: 0 } })
+    expect(asked).toBe(2)
+  })
+
+  it('shows every V-Lille station within a kilometre, one a line with bikes and docks', async () => {
+    const [near] = (answer(autour) as NearbyResponse).bike_stations
     const far = { ...near!, name: 'Loin', distance_m: 1500 }
-    const lines = formatNearby({ ...all, mode: 'bike', stops: [], bike_stations: [near!, far] }, () => undefined, fr).body.split('\n')
-    expect(lines).toEqual([expect.stringMatching(/^Rihour +\d+ m +\d+ +vélos? +\d+ +places?$/)])
-    const alone = formatNearby({ ...all, mode: 'bike', stops: [], bike_stations: [far] }, () => undefined, fr).body
-    expect(alone).toBe('Rien à moins d’1 km')
+    const [only] = await nearbyPages(bikes([near!, far]), none)
+    expect(only!.body.split('\n')).toEqual([expect.stringMatching(/^Rihour +\d+ m +\d+ +vélos? +\d+ +places?$/)])
+    expect((await nearbyPage(bikes([far]), first, none, fr)).body).toBe('Rien à moins d’1 km')
+    const pages = await nearbyPages(bikes([...Array.from({ length: 16 }, (_, i) => ({ ...near!, name: `Station ${i}` })), far]), none)
+    expect(pages.map((p) => p.range)).toEqual(['1-7/16', '8-14/16', '15-16/16'])
+    expect(pages.flatMap((p) => p.body.split('\n'))).toHaveLength(16)
   })
 
   it('shows the core message in French, a short line from the code in English', () => {
